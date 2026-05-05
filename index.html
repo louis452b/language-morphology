@@ -1,0 +1,2538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>语言的形状 / Language Morphology</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Noto+Serif+SC:wght@300;400;500&family=Noto+Serif+JP:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    background: #080806;
+    font-family: 'Cormorant Garamond', serif;
+    color: #ecebe3;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .stage { width: 800px; position: relative; }
+  .header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 0 4px 14px;
+    border-bottom: 1px solid #ecebe3;
+  }
+  .title {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 400; font-size: 18px;
+    letter-spacing: 0.24em; text-transform: uppercase;
+    color: #ecebe3;
+  }
+  .index {
+    font-size: 11px; letter-spacing: 0.3em;
+    color: #9c998f; font-style: italic;
+  }
+  canvas { display: block; cursor: crosshair; }
+  .controls {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    padding: 10px 4px 0;
+    border-top: 1px solid #ecebe3;
+  }
+  .lang-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    column-gap: 28px;
+    row-gap: 16px;
+  }
+  .lang-btn {
+    background: none; border: none; cursor: pointer;
+    font-family: inherit; color: #78766c;
+    transition: color 0.4s ease;
+    text-align: left; padding: 0;
+  }
+  .lang-btn:hover { color: #ecebe3; }
+  .lang-btn.active { color: #ecebe3; }
+  .lang-label {
+    display: block; font-size: 10px;
+    letter-spacing: 0.28em; text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .lang-name { font-size: 18px; font-weight: 300; letter-spacing: 0.02em; }
+  .lang-btn[data-lang="zh"] .lang-name { font-family: 'Noto Serif SC', serif; }
+  .lang-btn[data-lang="ja"] .lang-name { font-family: 'Noto Serif JP', serif; }
+  .lang-btn[data-lang="de"] .lang-name { font-style: italic; }
+  .lang-btn[data-lang="en"] .lang-name { font-style: italic; }
+  .lang-btn[data-lang="tr"] .lang-name { font-style: italic; }
+  .lang-btn[data-lang="la"] .lang-name { font-style: italic; }
+  .meta {
+    font-size: 10px; color: #78766c;
+    letter-spacing: 0.25em; text-transform: uppercase; font-style: italic;
+  }
+  .typology {
+    position: absolute; top: 50px; right: 4px;
+    font-size: 10px; letter-spacing: 0.28em; color: #9c998f;
+    text-transform: uppercase; font-style: italic;
+  }
+  /* Level indicator — three dots stacked, top-right of canvas,
+     well away from sentence content. */
+  .level-indicator {
+    position: absolute;
+    top: 90px;
+    right: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 14px 8px;
+    z-index: 10;
+    background: rgba(8, 8, 6, 0.5);
+    border: 1px solid rgba(236, 235, 227, 0.22);
+    border-radius: 16px;
+  }
+  .level-dot {
+    width: 12px;
+    height: 12px;
+    border: 1px solid #ecebe3;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+    position: relative;
+    transition: background 0.4s ease, transform 0.3s ease;
+  }
+  .level-dot:hover {
+    transform: scale(1.25);
+    background: rgba(236, 235, 227, 0.3);
+  }
+  .level-dot.active {
+    background: #ecebe3;
+  }
+  .level-dot::after {
+    content: 'I';
+    position: absolute;
+    right: 22px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 9px;
+    color: #ecebe3;
+    letter-spacing: 0.2em;
+    font-style: italic;
+    font-family: 'Cormorant Garamond', serif;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .level-dot[data-level="2"]::after { content: 'II'; }
+  .level-dot[data-level="3"]::after { content: 'III'; }
+  .level-dot:hover::after,
+  .level-dot.active::after {
+    opacity: 0.85;
+  }
+  .hint {
+    position: absolute; bottom: 120px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 14px; letter-spacing: 0.28em;
+    color: #9c998f; text-transform: uppercase;
+    white-space: nowrap;
+    font-style: italic; pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="header">
+    <div class="title">语言的形状 &nbsp;·&nbsp; Language Morphology</div>
+    <div class="index" id="index">NO. 001 — I LOVE YOU</div>
+  </div>
+  <div class="typology" id="typology">analytic · svo</div>
+  <div id="canvas-holder"></div>
+  <div class="level-indicator" id="level-indicator">
+    <button class="level-dot active" data-level="1" title="I love you"></button>
+    <button class="level-dot" data-level="2" title="I loved you"></button>
+    <button class="level-dot" data-level="3" title="I never loved you"></button>
+  </div>
+  <div class="hint" id="hint">click the canvas to reveal the words</div>
+  <div class="controls">
+    <div class="lang-buttons">
+      <button class="lang-btn active" data-lang="zh">
+        <span class="lang-label">Mandarin · 分析语</span>
+        <span class="lang-name" id="name-zh">我爱你</span>
+      </button>
+      <button class="lang-btn" data-lang="ja">
+        <span class="lang-label">Japanese · 黏着语</span>
+        <span class="lang-name" id="name-ja">愛してる</span>
+      </button>
+      <button class="lang-btn" data-lang="de">
+        <span class="lang-label">German · 屈折语</span>
+        <span class="lang-name" id="name-de"><em>Ich liebe dich</em></span>
+      </button>
+      <button class="lang-btn" data-lang="en">
+        <span class="lang-label">English · 分析语</span>
+        <span class="lang-name" id="name-en"><em>I love you</em></span>
+      </button>
+      <button class="lang-btn" data-lang="tr">
+        <span class="lang-label">Turkish · 黏着语</span>
+        <span class="lang-name" id="name-tr"><em>Seni seviyorum</em></span>
+      </button>
+      <button class="lang-btn" data-lang="la">
+        <span class="lang-label">Latin · 屈折语</span>
+        <span class="lang-name" id="name-la"><em>Te amo</em></span>
+      </button>
+    </div>
+    <div class="meta">TRANSLATE</div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// LANGUAGE MORPHOLOGY — six languages, one rule system.
+//
+// Three-layer verbal architecture:
+//   upper crescent  : aspect      (Japanese/Turkish only)
+//   central bicone  : verb stem   (texture varies by typology)
+//   waist rings     : inflection  (German 1 / Latin 3)
+//
+// Argument arcs:
+//   subject ↔ verb : 1 single arc, particle-flow S → V
+//   verb ↔ object  : 2 parallel arcs, particle-flow V → O
+//
+// Subject realisation:
+//   present       — overt sphere
+//   pro_drop      — ghost sphere, faint arc (Japanese)
+//   incorporated  — empty slot + bright return arc V → S
+//                   (Turkish ~ medium, Latin ~ strong)
+// ============================================================
+
+let currentLang = 'zh';
+let targetLang = 'zh';
+let transitionProgress = 1;
+
+// Sentence level: 1 = "I love you", 2 = "I loved you", 3 = "I never loved you"
+// We track from/to like (currentLang, targetLang) so transitions interpolate
+// across LEVEL changes the same way as language changes.
+let currentLevel = 1;
+let targetLevel = 1;
+const TRANSITION_DURATION = 1500;
+let transitionStart = 0;
+
+let wordsReveal = 0;
+let wordsRevealTarget = 0;
+let wordsRevealStart = 0;
+const WORDS_FADE_DURATION = 900;
+
+// ---------- Per-frame interpolated values ----------
+let aspectGrowth = 0;          // 0..1, upper crescent growth (per language)
+let aspectGrowthTarget = 0;
+let aspectGrowthStart = 0;
+const ASPECT_GROW_DURATION = 1100;
+
+let returnFlash = 0;           // 0..1, momentary flash when subject incorporates
+let returnFlashStart = 0;
+const RETURN_FLASH_DURATION = 1300;
+
+// Fusion rings — orbital rings that fly in from outer space and collapse
+// onto the verb bicone. Used for fusional languages (German 1 ring,
+// Latin 2 rings).
+let fusionRings = [];
+let fusionActive = 0;          // 0..1 mix between non-fusional and fusional state
+let fusionRingCount = 0;       // current/target number of rings (interp from items)
+
+// ---------- Language data ----------
+// ============================================================
+// LANGUAGE × LEVEL DATA
+// Each language has three levels:
+//   Lv.1 — I love you           (present tense, affirmative)
+//   Lv.2 — I loved you          (past tense / aspect added)
+//   Lv.3 — I never loved you    (past + negation)
+//
+// New per-item fields introduced for Lv.2 / Lv.3:
+//   tenseMark      — 'past' | 'pres' | null
+//                    drives the time-axis indicator below the verb
+//   tenseStrategy  — 'particle' (free-floating function word, Chinese)
+//                  | 'inflect'  (suffix on verb, English/German/Latin/Turkish)
+//                  | 'morpheme' (separable agglutinated morpheme, Japanese)
+//                  | 'fused'    (information disappears INTO the verb form,
+//                                indicator dot drawn inside bicone)
+//   negation       — null
+//                  | { strategy: 'particle' (free word, Chinese/English/...)
+//                              | 'internal' (-me- inside verb, Turkish)
+//                              | 'nominalize' (Japanese koto-nai construction)
+//                  ,  text: '没有' / 'never' / ... displayed glyph
+//                  }
+//   compound       — Boolean. Verb splits into auxiliary + participle
+//                    (German Lv.3: habe ... geliebt)
+//   compoundParts  — { aux: 'habe', participle: 'geliebt' } when compound
+//   aspectDots     — N (number of morpheme dots on upper crescent),
+//                    can grow across levels (Japanese: 3 → 3 → 5 with koto)
+//   tail           — N (number of beads after verb), grows with morpheme stacking
+//   stemPolarity   — 'pos' (default) | 'neg' (Turkish: shows internal twist
+//                    on bicone when negation is fused)
+// ============================================================
+
+const LANGS = {
+  // =========================================================
+  // ANALYTIC FAMILY
+  // =========================================================
+  // Coordinate convention:
+  //   SVO:  subject -240, verb 0, object +160  (object is closer to verb)
+  //   SOV:  subject -260, object +20, verb +200
+  // The shorter S↔V vs V↔O / O↔V distance encodes that the object is
+  // structurally inside the VP while the subject is outside.
+  //
+  // Subject-arc count (subjArcs) = 1 baseline + N agreement lines
+  //   N = number of subject-related grammatical features the verb encodes
+  //   (person, number, gender, etc.)
+  // For incorporated-subject langs (Turkish, Latin) the lines run V → S
+  // as a return-arc. The data field is always called subjArcs but its
+  // direction is determined by subjMode.
+  //
+  // Object-arc is fixed at 1 (single baseline). Object's structural
+  // closeness to the verb is encoded by SHORTER DISTANCE, not extra arcs.
+  //
+  // inflRingCount   — number of orbital rings around verb (0/1/2)
+  // inflTickCount   — number of static tick-marks on the inner ring
+  //                   (= number of fused non-subject features:
+  //                    tense × mood × voice × aspect)
+  // englishPartial  — true for English (open arc, not closed ring)
+
+  zh: {
+    label: '我爱你',
+    typologyByLevel: {
+      1: 'analytic · svo · zero inflection',
+      2: 'analytic · svo · aspect particle',
+      3: 'analytic · svo · double-marking negation'
+    },
+    sentence: { 1: '我爱你', 2: '我爱过你', 3: '我没有爱过你' },
+    levels: {
+      1: [
+        { id: 'N_subj', kind: 'sphere', x: -240, text: '我', ghost: 0,
+          subjMode: 'present', returnK: 0, nounCase: 0, subjArcs: 1 },
+        { id: 'V',      kind: 'bicone', x: 0,    text: '爱',  ghost: 0,
+          aspectDots: 0, inflRingCount: 0, inflTickCount: 0,
+          englishPartial: false,
+          stem: 'bare', tail: 0,
+          tenseMark: null, tenseStrategy: null,
+          negation: null, compound: false, stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: '你', ghost: 0,
+          nounCase: 0 }
+      ],
+      2: [
+        { id: 'N_subj', kind: 'sphere', x: -240, text: '我', ghost: 0,
+          subjMode: 'present', returnK: 0, nounCase: 0, subjArcs: 1 },
+        { id: 'V',      kind: 'bicone', x: 0,    text: '爱', ghost: 0,
+          aspectDots: 0, inflRingCount: 0, inflTickCount: 0,
+          englishPartial: false,
+          stem: 'bare', tail: 0,
+          tenseMark: 'past', tenseStrategy: 'particle',
+          negation: null, compound: false, stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: '你', ghost: 0,
+          nounCase: 0 }
+      ],
+      3: [
+        { id: 'N_subj', kind: 'sphere', x: -240, text: '我', ghost: 0,
+          subjMode: 'present', returnK: 0, nounCase: 0, subjArcs: 1 },
+        { id: 'V',      kind: 'bicone', x: 0,    text: '爱', ghost: 0,
+          aspectDots: 0, inflRingCount: 0, inflTickCount: 0,
+          englishPartial: false,
+          stem: 'bare', tail: 0,
+          tenseMark: 'past', tenseStrategy: 'particle',
+          negation: { strategy: 'particle', text: '没有' },
+          compound: false, stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: '你', ghost: 0,
+          nounCase: 0 }
+      ]
+    },
+    // Independent function words specific to each level
+    particlesByLevel: {
+      1: [],
+      2: [
+        { kind: 'aspect',  glyph: '过',     x: 80 }   // between verb and object
+      ],
+      3: [
+        { kind: 'negation', glyph: '没有', x: -120 }, // between subject and verb
+        { kind: 'aspect',   glyph: '过',   x: 80 }
+      ]
+    }
+  },
+
+  en: {
+    label: 'I love you',
+    typologyByLevel: {
+      1: 'analytic · svo · residual inflection',
+      2: 'analytic · svo · past suffix',
+      3: 'analytic · svo · adverbial negation'
+    },
+    sentence: { 1: 'I love you', 2: 'I loved you', 3: 'I never loved you' },
+    levels: {
+      1: [
+        { id: 'N_subj', kind: 'sphere', x: -240, text: 'I', ghost: 0,
+          subjMode: 'present', returnK: 0, nounCase: 0.18,
+          // English residual inflection: tiny "would-be agreement" — show
+          // a faint second arc to mark that the agreement system exists
+          subjArcs: 1.5 },   // 1 strong + 1 faint
+        { id: 'V',      kind: 'bicone', x: 0, text: 'love', ghost: 0,
+          aspectDots: 0,
+          inflRingCount: 1, inflTickCount: 0,  // open partial arc, no ticks
+          englishPartial: true,
+          stem: 'faint', tail: 0,
+          tenseMark: null, tenseStrategy: null,
+          negation: null, compound: false, stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: 'you', ghost: 0,
+          nounCase: 0 }
+      ],
+      2: [
+        { id: 'N_subj', kind: 'sphere', x: -240, text: 'I', ghost: 0,
+          subjMode: 'present', returnK: 0, nounCase: 0.18, subjArcs: 1.5 },
+        { id: 'V',      kind: 'bicone', x: 0, text: 'loved', ghost: 0,
+          aspectDots: 0,
+          inflRingCount: 1, inflTickCount: 1,
+          englishPartial: true,
+          stem: 'faint', tail: 0,
+          tenseMark: 'past', tenseStrategy: 'inflect',
+          negation: null, compound: false, stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: 'you', ghost: 0,
+          nounCase: 0 }
+      ],
+      3: [
+        { id: 'N_subj', kind: 'sphere', x: -240, text: 'I', ghost: 0,
+          subjMode: 'present', returnK: 0, nounCase: 0.18, subjArcs: 1.5 },
+        { id: 'V',      kind: 'bicone', x: 0, text: 'loved', ghost: 0,
+          aspectDots: 0,
+          inflRingCount: 1, inflTickCount: 1,
+          englishPartial: true,
+          stem: 'faint', tail: 0,
+          tenseMark: 'past', tenseStrategy: 'inflect',
+          negation: { strategy: 'particle', text: 'never' },
+          compound: false, stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: 'you', ghost: 0,
+          nounCase: 0 }
+      ]
+    },
+    particlesByLevel: {
+      1: [],
+      2: [],   // -ed is fused into the verb, not independent
+      3: [
+        { kind: 'negation', glyph: 'never', x: -120 }
+      ]
+    }
+  },
+
+  // =========================================================
+  // AGGLUTINATIVE FAMILY
+  // =========================================================
+  ja: {
+    label: '愛してる',
+    typologyByLevel: {
+      1: 'agglutinative · sov · pro-drop',
+      2: 'agglutinative · sov · past auxiliary',
+      3: 'agglutinative · sov · nominalized negation'
+    },
+    sentence: { 1: '愛してる', 2: '愛していた', 3: '愛したことはない' },
+    levels: {
+      1: [
+        // SOV: subj at -260, obj at +20 (closer to V which is at +200)
+        { id: 'N_subj', kind: 'sphere', x: -260, text: '(私)', ghost: 1,
+          subjMode: 'pro_drop', returnK: 0, nounCase: 0, subjArcs: 1 },
+        { id: 'N_obj',  kind: 'sphere', x: 20, text: '(あなた)', ghost: 1,
+          nounCase: 0 },
+        { id: 'V',      kind: 'bicone', x: 200, text: '愛してる', ghost: 0,
+          aspectDots: 3, inflRingCount: 0, inflTickCount: 0,
+          englishPartial: false,
+          stem: 'bare', tail: 0,
+          tenseMark: null, tenseStrategy: null,
+          negation: null, compound: false, stemPolarity: 'pos' }
+      ],
+      2: [
+        { id: 'N_subj', kind: 'sphere', x: -260, text: '(私)', ghost: 1,
+          subjMode: 'pro_drop', returnK: 0, nounCase: 0, subjArcs: 1 },
+        { id: 'N_obj',  kind: 'sphere', x: 20, text: '(あなた)', ghost: 1,
+          nounCase: 0 },
+        { id: 'V',      kind: 'bicone', x: 200, text: '愛していた', ghost: 0,
+          aspectDots: 4, inflRingCount: 0, inflTickCount: 0,
+          englishPartial: false,
+          stem: 'bare', tail: 0,
+          tenseMark: 'past', tenseStrategy: 'morpheme',
+          negation: null, compound: false, stemPolarity: 'pos' }
+      ],
+      3: [
+        { id: 'N_subj', kind: 'sphere', x: -260, text: '(私)', ghost: 1,
+          subjMode: 'pro_drop', returnK: 0, nounCase: 0, subjArcs: 1 },
+        { id: 'N_obj',  kind: 'sphere', x: 20, text: '(あなた)', ghost: 1,
+          nounCase: 0 },
+        { id: 'V',      kind: 'bicone', x: 200, text: '愛したことはない', ghost: 0,
+          aspectDots: 2, inflRingCount: 0, inflTickCount: 0,
+          englishPartial: false,
+          stem: 'bare', tail: 0,
+          tenseMark: 'past', tenseStrategy: 'morpheme',
+          negation: { strategy: 'nominalize', text: 'ない' },
+          nominalized: true,
+          compound: false, stemPolarity: 'pos' }
+      ]
+    },
+    particlesByLevel: { 1: [], 2: [], 3: [] }
+  },
+
+  tr: {
+    label: 'Seni seviyorum',
+    typologyByLevel: {
+      1: 'agglutinative · sov · morpheme-stacking',
+      2: 'agglutinative · sov · past + progressive',
+      3: 'agglutinative · sov · internal negation'
+    },
+    sentence: {
+      1: 'Seni seviyorum',
+      2: 'Seni seviyordum',
+      3: 'Seni hiç sevmedim'
+    },
+    levels: {
+      1: [
+        // Turkish person/number is in verb tail. We treat returnK > 0
+        // as subjArcs going V→S (return). 2 features (person, number).
+        { id: 'N_subj', kind: 'sphere', x: -260, text: '(ben)', ghost: 1,
+          subjMode: 'incorporated', returnK: 0.65, nounCase: 0, subjArcs: 2 },
+        { id: 'N_obj',  kind: 'sphere', x: 20, text: 'seni', ghost: 0,
+          nounCase: 0, aggCase: 'acc' },
+        { id: 'V',      kind: 'bicone', x: 200, text: 'seviyorum', ghost: 0,
+          aspectDots: 3, inflRingCount: 0, inflTickCount: 0,
+          englishPartial: false,
+          stem: 'bare', tail: 1,
+          tenseMark: null, tenseStrategy: null,
+          negation: null, compound: false, stemPolarity: 'pos' }
+      ],
+      2: [
+        { id: 'N_subj', kind: 'sphere', x: -260, text: '(ben)', ghost: 1,
+          subjMode: 'incorporated', returnK: 0.65, nounCase: 0, subjArcs: 2 },
+        { id: 'N_obj',  kind: 'sphere', x: 20, text: 'seni', ghost: 0,
+          nounCase: 0, aggCase: 'acc' },
+        { id: 'V',      kind: 'bicone', x: 200, text: 'seviyordum', ghost: 0,
+          aspectDots: 4, inflRingCount: 0, inflTickCount: 0,
+          englishPartial: false,
+          stem: 'bare', tail: 2,
+          tenseMark: 'past', tenseStrategy: 'morpheme',
+          negation: null, compound: false, stemPolarity: 'pos' }
+      ],
+      3: [
+        { id: 'N_subj', kind: 'sphere', x: -260, text: '(ben)', ghost: 1,
+          subjMode: 'incorporated', returnK: 0.65, nounCase: 0, subjArcs: 2 },
+        { id: 'N_obj',  kind: 'sphere', x: 20, text: 'seni', ghost: 0,
+          nounCase: 0, aggCase: 'acc' },
+        // sev-me-di-m: still 3 dots possible (di and m visible at tail; me inside)
+        { id: 'V',      kind: 'bicone', x: 200, text: 'sevmedim', ghost: 0,
+          aspectDots: 0, inflRingCount: 0, inflTickCount: 0,
+          englishPartial: false,
+          stem: 'bare', tail: 2,
+          tenseMark: 'past', tenseStrategy: 'morpheme',
+          negation: { strategy: 'internal', text: 'hiç' },
+          compound: false, stemPolarity: 'neg' }
+      ]
+    },
+    particlesByLevel: {
+      1: [], 2: [],
+      3: [
+        // hiç is independent intensifier, sits before the verb
+        { kind: 'negation', glyph: 'hiç', x: 100 }
+      ]
+    }
+  },
+
+  // =========================================================
+  // FUSIONAL FAMILY
+  // =========================================================
+  de: {
+    label: 'Ich liebe dich',
+    typologyByLevel: {
+      1: 'fusional · svo · case inflection',
+      2: 'fusional · svo · simple past',
+      3: 'fusional · svo · perfect compound'
+    },
+    sentence: {
+      1: 'Ich liebe dich',
+      2: 'Ich liebte dich',
+      3: 'Ich habe dich nie geliebt'
+    },
+    levels: {
+      1: [
+        // German: 2 agreement features (person, number) → 1 + 2 = 3 arcs
+        { id: 'N_subj', kind: 'sphere', x: -240, text: 'Ich', ghost: 0,
+          subjMode: 'present', returnK: 0, nounCase: -1, subjArcs: 3 },
+        // 1 ring, 2 ticks (tense, mood)
+        { id: 'V',      kind: 'bicone', x: 0, text: 'liebe', ghost: 0,
+          aspectDots: 0, inflRingCount: 1, inflTickCount: 2,
+          englishPartial: false,
+          stem: 'dense', tail: 0,
+          tenseMark: null, tenseStrategy: null,
+          negation: null, compound: false, stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: 'dich', ghost: 0,
+          nounCase: 1 }
+      ],
+      2: [
+        { id: 'N_subj', kind: 'sphere', x: -240, text: 'Ich', ghost: 0,
+          subjMode: 'present', returnK: 0, nounCase: -1, subjArcs: 3 },
+        { id: 'V',      kind: 'bicone', x: 0, text: 'liebte', ghost: 0,
+          aspectDots: 0, inflRingCount: 1, inflTickCount: 2,
+          englishPartial: false,
+          stem: 'dense', tail: 0,
+          tenseMark: 'past', tenseStrategy: 'fused',
+          negation: null, compound: false, stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: 'dich', ghost: 0,
+          nounCase: 1 }
+      ],
+      3: [
+        // habe = independent aux particle (small half-ring)
+        // geliebt = participle, less agreement (no person/number)
+        // -> subjArcs reduced because participle doesn't agree
+        // Actually 'habe' carries the agreement; participle 'geliebt' is fixed.
+        // So agreement (person/number) is shifted to the AUX particle.
+        // Visually: subj-arcs go FROM Ich and TARGET the aux+participle pair
+        // We keep subjArcs = 3 (the relation is preserved overall).
+        { id: 'N_subj', kind: 'sphere', x: -240, text: 'Ich', ghost: 0,
+          subjMode: 'present', returnK: 0, nounCase: -1, subjArcs: 3 },
+        { id: 'V',      kind: 'bicone', x: 0, text: 'habe…geliebt', ghost: 0,
+          aspectDots: 0, inflRingCount: 1, inflTickCount: 2,
+          englishPartial: false,
+          stem: 'dense', tail: 0,
+          tenseMark: 'past', tenseStrategy: 'fused',
+          negation: { strategy: 'particle', text: 'nie' },
+          compound: true,
+          compoundParts: { aux: 'habe', participle: 'geliebt' },
+          stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: 'dich', ghost: 0,
+          nounCase: 1 }
+      ]
+    },
+    particlesByLevel: {
+      1: [], 2: [],
+      3: [
+        // 'nie' negation adverb
+        { kind: 'negation', glyph: 'nie', x: 90 }
+      ]
+    }
+  },
+
+  la: {
+    label: 'Te amo',
+    typologyByLevel: {
+      1: 'fusional · free order · subject fused',
+      2: 'fusional · free order · perfect tense',
+      3: 'fusional · free order · adverbial negation'
+    },
+    sentence: { 1: 'Te amo', 2: 'Te amavi', 3: 'Te numquam amavi' },
+    levels: {
+      1: [
+        // Latin: 2 agreement features (person, number) — but incorporated
+        // (no overt subject) → return-arcs V→S, brighter than Turkish
+        { id: 'N_subj', kind: 'sphere', x: -240, text: '(ego)', ghost: 1,
+          subjMode: 'incorporated', returnK: 1.0, nounCase: -1, subjArcs: 2 },
+        // 2 rings, 2 ticks (tense, voice)
+        { id: 'V',      kind: 'bicone', x: 0, text: 'amo', ghost: 0,
+          aspectDots: 0, inflRingCount: 2, inflTickCount: 2,
+          englishPartial: false,
+          stem: 'dense', tail: 0,
+          tenseMark: null, tenseStrategy: null,
+          negation: null, compound: false, stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: 'te', ghost: 0,
+          nounCase: 1 }
+      ],
+      2: [
+        // amavi: perfect aspect introduced → 3 ticks
+        { id: 'N_subj', kind: 'sphere', x: -240, text: '(ego)', ghost: 1,
+          subjMode: 'incorporated', returnK: 1.0, nounCase: -1, subjArcs: 2 },
+        { id: 'V',      kind: 'bicone', x: 0, text: 'amavi', ghost: 0,
+          aspectDots: 0, inflRingCount: 2, inflTickCount: 3,
+          englishPartial: false,
+          stem: 'dense', tail: 0,
+          tenseMark: 'past', tenseStrategy: 'fused',
+          negation: null, compound: false, stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: 'te', ghost: 0,
+          nounCase: 1 }
+      ],
+      3: [
+        { id: 'N_subj', kind: 'sphere', x: -240, text: '(ego)', ghost: 1,
+          subjMode: 'incorporated', returnK: 1.0, nounCase: -1, subjArcs: 2 },
+        { id: 'V',      kind: 'bicone', x: 0, text: 'amavi', ghost: 0,
+          aspectDots: 0, inflRingCount: 2, inflTickCount: 3,
+          englishPartial: false,
+          stem: 'dense', tail: 0,
+          tenseMark: 'past', tenseStrategy: 'fused',
+          negation: { strategy: 'particle', text: 'numquam' },
+          compound: false, stemPolarity: 'pos' },
+        { id: 'N_obj',  kind: 'sphere', x: 160, text: 'te', ghost: 0,
+          nounCase: 1 }
+      ]
+    },
+    particlesByLevel: {
+      1: [], 2: [],
+      3: [
+        { kind: 'negation', glyph: 'numquam', x: -120 }
+      ]
+    }
+  }
+};
+
+
+// Convenience: returns the items array for a specific (lang, level).
+function itemsOf(lang, level) {
+  return LANGS[lang].levels[level];
+}
+
+// ---------- Particles (background gravitational dust) ----------
+let particles = [];
+const PARTICLE_COUNT = 520;
+
+function initParticles() {
+  particles = [];
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    particles.push({
+      x: random(-420, 420),
+      y: random(-270, 270),
+      vx: random(-0.2, 0.2),
+      vy: random(-0.2, 0.2),
+      seed: random(1000),
+      size: random(0.5, 2.1),
+      baseBrightness: random(80, 240),
+      maxAge: random(120, 280),
+      age: random(0, 200)
+    });
+  }
+}
+
+// Initialize fusion rings. The maximum is 2 (Latin uses both, German
+// uses just the first, English uses a "comet+arc" mode that reuses the
+// first ring's orbital parameters). Each ring has a 3D tilt angle so
+// even a single ring is never axis-aligned and reads as orbital.
+function initFusionRings() {
+  fusionRings = [];
+  for (let i = 0; i < 2; i++) {
+    fusionRings.push({
+      baseRadius: 200 + i * 80,
+      targetRadius: 96 + i * 18,
+      angle: random(TWO_PI),
+      speed: 0.008 + i * 0.003,
+      // ellipse tilt (vertical squash for orbital perspective)
+      tilt: i === 0 ? 0.32 : 0.46,
+      // rotational yaw — ring is rotated around its center to give an angle
+      yaw: i === 0 ? 0.42 : -0.32,   // radians
+      phase: i,
+      // each orbiting comet's phase offset so they never align
+      cometPhases: [0, PI * 0.66, PI * 1.33]   // up to 3 comets per ring
+    });
+  }
+}
+
+function setup() {
+  const c = createCanvas(800, 520);
+  c.parent('canvas-holder');
+  textAlign(CENTER, CENTER);
+  angleMode(RADIANS);
+  pixelDensity(2);
+  initParticles();
+  initFusionRings();
+}
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+// ============================================================
+// Per-frame interpolated state for an atom slot
+// Now interpolates across BOTH language change and level change.
+// ============================================================
+function interpAtom(id, t) {
+  const f  = itemsOf(currentLang, currentLevel).find(i => i.id === id);
+  const to = itemsOf(targetLang,  targetLevel ).find(i => i.id === id);
+  return {
+    id,
+    kind: f.kind,
+    x: lerp(f.x, to.x, t),
+    fromText: f.text,
+    toText: to.text,
+    fromGhost: f.ghost || 0,
+    toGhost: to.ghost || 0,
+    blend: t,
+    // Verb-only:
+    aspectDots:   to.aspectDots !== undefined ? lerp(f.aspectDots || 0, to.aspectDots || 0, t) : 0,
+    inflRingCount: lerp(f.inflRingCount || 0, to.inflRingCount || 0, t),
+    inflTickCount: lerp(f.inflTickCount || 0, to.inflTickCount || 0, t),
+    englishPartialFrom: f.englishPartial || false,
+    englishPartialTo:   to.englishPartial || false,
+    stemFrom:     f.stem,
+    stemTo:       to.stem,
+    tail:         to.tail !== undefined ? lerp(f.tail || 0, to.tail || 0, t) : 0,
+    // Tense (Lv.2+):
+    tenseFrom:    f.tenseMark || null,
+    tenseTo:      to.tenseMark || null,
+    tenseStratFrom: f.tenseStrategy || null,
+    tenseStratTo:   to.tenseStrategy || null,
+    tenseGlyphFrom: f.tenseGlyph || null,
+    tenseGlyphTo:   to.tenseGlyph || null,
+    // Negation (Lv.3):
+    negationFrom: f.negation || null,
+    negationTo:   to.negation || null,
+    // Compound (German Lv.3):
+    compoundFrom: f.compound || false,
+    compoundTo:   to.compound || false,
+    compoundPartsFrom: f.compoundParts || null,
+    compoundPartsTo:   to.compoundParts || null,
+    // Stem polarity (Turkish Lv.3 internal negation):
+    stemPolarityFrom: f.stemPolarity || 'pos',
+    stemPolarityTo:   to.stemPolarity || 'pos',
+    // Nominalization (Japanese Lv.3 koto-capsule):
+    nominalizedFrom: f.nominalized || false,
+    nominalizedTo:   to.nominalized || false,
+    // Noun-only:
+    nounCase:     lerp(f.nounCase || 0, to.nounCase || 0, t),
+    aggCaseFrom:  f.aggCase,
+    aggCaseTo:    to.aggCase,
+    // Subject-only:
+    subjModeFrom: f.subjMode,
+    subjModeTo:   to.subjMode,
+    returnK:      lerp(f.returnK || 0, to.returnK || 0, t),
+    returnKFrom:  f.returnK || 0,
+    returnKTo:    to.returnK || 0,
+    subjArcsFrom: f.subjArcs !== undefined ? f.subjArcs : 1,
+    subjArcsTo:   to.subjArcs !== undefined ? to.subjArcs : 1
+  };
+}
+
+// ============================================================
+// Main draw loop
+// ============================================================
+function draw() {
+  background(8, 8, 6);
+
+  // Animation timers
+  if (transitionProgress < 1) {
+    const elapsed = millis() - transitionStart;
+    transitionProgress = constrain(elapsed / TRANSITION_DURATION, 0, 1);
+    if (transitionProgress >= 1) currentLang = targetLang;
+  }
+
+  if (wordsReveal !== wordsRevealTarget) {
+    const elapsed = millis() - wordsRevealStart;
+    const p = constrain(elapsed / WORDS_FADE_DURATION, 0, 1);
+    const eased = easeOutCubic(p);
+    wordsReveal = wordsRevealTarget === 1 ? eased : 1 - eased;
+    if (p >= 1) wordsReveal = wordsRevealTarget;
+  }
+
+  // aspect crescent grows from verb-top after transition starts on a language with aspect
+  if (aspectGrowth !== aspectGrowthTarget) {
+    const elapsed = millis() - aspectGrowthStart;
+    const p = constrain(elapsed / ASPECT_GROW_DURATION, 0, 1);
+    const eased = easeOutCubic(p);
+    aspectGrowth = aspectGrowthTarget === 1 ? eased : 1 - eased;
+    if (p >= 1) aspectGrowth = aspectGrowthTarget;
+  }
+
+  // return flash (one-shot bright pulse during transition into incorporated-subject langs)
+  if (returnFlash > 0) {
+    const elapsed = millis() - returnFlashStart;
+    const p = constrain(elapsed / RETURN_FLASH_DURATION, 0, 1);
+    // shape: rise sharply, hold, fall
+    if (p < 0.25)      returnFlash = p / 0.25;
+    else if (p < 0.65) returnFlash = 1;
+    else               returnFlash = 1 - (p - 0.65) / 0.35;
+    if (p >= 1) returnFlash = 0;
+  }
+
+  const t_ease = easeInOutCubic(transitionProgress);
+
+  // fusionActive: blend between non-fusional (0) and fusional (1) state.
+  // Anchored on whether current/target languages have any inflRingCount > 0
+  // (English partial arcs also count — they share the fly-in animation).
+  const isFusional = (l, lv) => {
+    return itemsOf(l, lv).some(i => (i.inflRingCount || 0) > 0);
+  };
+  fusionActive = lerp(isFusional(currentLang, currentLevel) ? 1 : 0,
+                      isFusional(targetLang,  targetLevel)  ? 1 : 0, t_ease);
+
+  drawStarField();
+  drawBaseline();
+
+  const ids = ['N_subj', 'V', 'N_obj'];
+  const atomStates = ids.map(id => interpAtom(id, t_ease));
+
+  updateAndDrawDustParticles(atomStates);
+  drawArgumentArcs(atomStates);
+
+  // Time axis (Lv.2+) — sits below the argument arcs
+  drawTimeAxis(atomStates);
+
+  // Nominalization capsule (Japanese Lv.3) — drawn behind the verb so it
+  // visually wraps around the bicone
+  drawNominalizationCapsule(atomStates);
+
+  for (const a of atomStates) {
+    if (a.id === 'V' && (a.compoundFrom || a.compoundTo)) {
+      drawCompoundVerb(a);
+    } else {
+      drawAtom(a);
+    }
+  }
+
+  // Internal-negation twist on Turkish bicone
+  drawInternalNegation(atomStates);
+
+  drawFusionRings(atomStates);
+  drawCollapsedFusionRings(atomStates);
+
+  drawAspectCrescent(atomStates);
+  drawAccusativeAffix(atomStates);
+
+  // Nominalization-only negation arc (Japanese Lv.3) — kept for the
+  // capsule construction. External particle negations are now drawn
+  // by drawIndependentParticles (the small ⊘ glyphs).
+  drawNominalizationNegArc(atomStates);
+
+  // Independent function-word system (Lv.2/Lv.3 particles like 过, 没有,
+  // never, nie, habe, numquam, hiç). Each renders as its own small
+  // geometric body floating between the existing atoms.
+  drawIndependentParticles();
+
+  for (const a of atomStates) drawRoleLabel(a);
+  if (wordsReveal > 0.01) {
+    for (const a of atomStates) drawAtomWord(a);
+    drawIndependentParticleWords();
+    drawCompoundAuxWord(atomStates);
+  }
+}
+
+// ============================================================
+// Background — starfield + baseline
+// ============================================================
+function drawStarField() {
+  push();
+  translate(width / 2, height / 2);
+  noStroke();
+  const n = 160;
+  for (let i = 0; i < n; i++) {
+    const a = (i * 9301 + 49297) % 233280 / 233280;
+    const b = (i * 2137 + 7919)  % 104729 / 104729;
+    const x = (a - 0.5) * 780;
+    const y = (b - 0.5) * 480;
+    const br = 30 + ((i * 37) % 80);
+    fill(br, br, br * 0.94, 200);
+    circle(x, y, 0.7);
+  }
+  pop();
+}
+
+function drawBaseline() {
+  push();
+  translate(width / 2, height / 2);
+  stroke(236, 235, 227, 70);
+  strokeWeight(0.6);
+  for (let x = -340; x <= 340; x += 6) {
+    point(x, 0);
+  }
+  pop();
+}
+
+// ============================================================
+// Background dust particles (gravitational ether)
+// ============================================================
+function updateAndDrawDustParticles(atomStates) {
+  push();
+  translate(width / 2, height / 2);
+
+  const attractors = atomStates.map(a => {
+    const ghost = lerp(a.fromGhost, a.toGhost, a.blend);
+    return {
+      x: a.x, y: 0,
+      strength: a.kind === 'bicone' ? 2.2 : 1.1 * (1 - ghost * 0.85),
+      kind: a.kind
+    };
+  });
+
+  for (const p of particles) {
+    p.age++;
+
+    let ax = 0, ay = 0;
+    for (const att of attractors) {
+      const dx = att.x - p.x;
+      const dy = att.y - p.y;
+      const d2 = dx * dx + dy * dy + 300;
+      const f = att.strength * 15 / d2;
+      ax += dx * f;
+      ay += dy * f;
+    }
+    const V = attractors.find(a => a.kind === 'bicone');
+    if (V) {
+      const dx = V.x - p.x, dy = V.y - p.y;
+      const d = Math.sqrt(dx * dx + dy * dy) + 0.001;
+      ax += (-dy / d) * 0.02;
+      ay += ( dx / d) * 0.02;
+    }
+
+    p.vx = (p.vx + ax) * 0.96;
+    p.vy = (p.vy + ay) * 0.96;
+    p.x += p.vx;
+    p.y += p.vy;
+
+    const closest = attractors.reduce((m, a) => {
+      const d = Math.hypot(a.x - p.x, a.y - p.y);
+      return d < m ? d : m;
+    }, Infinity);
+
+    if (closest < 14 || Math.abs(p.x) > 420 || Math.abs(p.y) > 280 || p.age > p.maxAge) {
+      const angle = random(TWO_PI);
+      const r = random(280, 400);
+      p.x = cos(angle) * r;
+      p.y = sin(angle) * r * 0.65;
+      p.vx = random(-0.2, 0.2);
+      p.vy = random(-0.2, 0.2);
+      p.baseBrightness = random(80, 240);
+      p.size = random(0.5, 2.1);
+      p.age = 0;
+      p.maxAge = random(200, 400);
+    }
+
+    const speed = Math.hypot(p.vx, p.vy);
+    const lifeRatio = p.age / p.maxAge;
+    const alphaEnv = Math.min(lifeRatio * 4, 1, (1 - lifeRatio) * 3);
+    const br = constrain(p.baseBrightness + speed * 60, 60, 255);
+
+    noStroke();
+    fill(br, br, br * 0.96, 230 * alphaEnv);
+    circle(p.x, p.y, p.size);
+
+    if (speed > 0.5) {
+      stroke(br, br, br * 0.96, 120 * alphaEnv);
+      strokeWeight(0.7);
+      const trailLen = Math.min(speed * 3.5, 14);
+      line(p.x, p.y,
+           p.x - (p.vx / speed) * trailLen,
+           p.y - (p.vy / speed) * trailLen);
+    }
+    if (speed > 1.5) {
+      fill(255, 253, 246, 220 * alphaEnv);
+      circle(p.x, p.y, p.size * 1.4);
+    }
+  }
+  pop();
+}
+
+// ============================================================
+// ============================================================
+// Argument arcs — subject↔verb (variable count, info-sharing)
+//                 verb↔object  (always 1, distance encodes closeness)
+//
+// SUBJECT ARC count is determined by S.subjArcs (data field):
+//   1.0 = baseline only (no agreement: Chinese, Japanese)
+//   1.5 = baseline + 1 faint residual (English)
+//   2.0 = baseline + 1 (Turkish — person+number, but treated as 2 lines)
+//   3.0 = baseline + 2 (German — person+number — 1+2 = 3 lines)
+//   2.0 = (Latin — same as Turkish but RETURN-arc & brighter)
+//
+// Direction:
+//   subjMode='present'      → arcs go S → V (normal)
+//   subjMode='pro_drop'     → arcs go S → V but dimmed (relation suspended)
+//   subjMode='incorporated' → arcs go V → S (return arc, brighter)
+//
+// All arcs bend DOWNWARD (positive side), curvature differentiates layers.
+// ============================================================
+function drawArgumentArcs(atomStates) {
+  push();
+  translate(width / 2, height / 2);
+  const V = atomStates.find(a => a.id === 'V');
+  const S = atomStates.find(a => a.id === 'N_subj');
+  const O = atomStates.find(a => a.id === 'N_obj');
+  const Sg = lerp(S.fromGhost, S.toGhost, S.blend);
+  const Og = lerp(O.fromGhost, O.toGhost, O.blend);
+
+  // Object: always 1 arc, with strength dimmed by ghost
+  const objArcStrength = 1 - Og * 0.7;
+  drawDashedQuadArc(V.x, O.x, +1, objArcStrength, 0, 0.30);
+
+  // Subject arcs: count from data
+  const fromArcs = (S.subjArcsFrom !== undefined) ? S.subjArcsFrom : 1;
+  const toArcs   = (S.subjArcsTo   !== undefined) ? S.subjArcsTo   : 1;
+  const arcCount = lerp(fromArcs, toArcs, S.blend);  // can be fractional during transition
+
+  // Strength baseline (dimmed when subject is ghost: pro-drop or incorporated)
+  // For incorporated subjects, the visible direction will be V→S, brighter
+  // because the verb actively returns information back to the subject slot.
+  const subjModeFrom = S.subjModeFrom;
+  const subjModeTo   = S.subjModeTo;
+  // Determine return-strength: how strong the V→S return is
+  const fromReturn = (subjModeFrom === 'incorporated') ? (S.returnKFrom || 1.0) : 0;
+  const toReturn   = (subjModeTo   === 'incorporated') ? (S.returnKTo   || 1.0) : 0;
+  const returnStrength = lerp(fromReturn, toReturn, S.blend);
+
+  // Forward (S→V) strength: brighter when subject is overt
+  const forwardStrength = 1 - Sg * 0.7;
+
+  // Draw integer number of arcs at differentiated curvatures
+  // The first arc is the "baseline" (always present). Additional arcs
+  // are agreement lines, drawn with curvature stepping (less curved
+  // for inner = closer to baseline; more curved for outer agreement lines).
+  const fullCount = Math.floor(arcCount + 0.0001);
+  const fractional = arcCount - fullCount;
+
+  // base curvature 0.26, each additional arc steps by ~0.06
+  const baseCurv = 0.26;
+  const curvStep = 0.06;
+
+  for (let k = 0; k < fullCount; k++) {
+    const curv = baseCurv + k * curvStep;
+    // Direction depends on whether subject is incorporated vs overt
+    if (returnStrength > 0.01) {
+      // V→S return arcs
+      drawDashedQuadArc(V.x, S.x, +1, returnStrength, 0, curv);
+    }
+    if (forwardStrength > 0.01) {
+      // S→V forward arcs
+      drawDashedQuadArc(S.x, V.x, +1, forwardStrength, 0, curv);
+    }
+  }
+
+  // Fractional arc (English residual)
+  if (fractional > 0.05) {
+    const curv = baseCurv + fullCount * curvStep;
+    if (returnStrength > 0.01) {
+      drawDashedQuadArcFaint(V.x, S.x, +1, returnStrength * fractional, 0, curv);
+    }
+    if (forwardStrength > 0.01) {
+      drawDashedQuadArcFaint(S.x, V.x, +1, forwardStrength * fractional, 0, curv);
+    }
+  }
+
+  pop();
+}
+
+// Faint variant (used for residual fractional arcs like English)
+function drawDashedQuadArcFaint(x1, x2, side, strength, yOffset, curvature) {
+  if (strength < 0.01) return;
+  const c = curvature !== undefined ? curvature : 0.28;
+  const midX = (x1 + x2) / 2;
+  const dist = abs(x2 - x1);
+  const h = dist * c * side;
+  const steps = 80;  // more dashes, finer
+  for (let i = 0; i < steps; i++) {
+    if (i % 3 !== 0) continue;  // sparser dashes
+    const t1 = i / steps, t2 = (i + 1) / steps;
+    const p1 = quadPoint(x1, 0 + yOffset, midX, h * 2 + yOffset, x2, 0 + yOffset, t1);
+    const p2 = quadPoint(x1, 0 + yOffset, midX, h * 2 + yOffset, x2, 0 + yOffset, t2);
+    stroke(236, 235, 227, 60 * strength);
+    strokeWeight(0.5);
+    line(p1.x, p1.y, p2.x, p2.y);
+  }
+}
+
+// Draw a dashed quadratic arc between two x-positions on the baseline.
+// `side`: +1 = arc downward (wraps the verb), -1 = upward
+// `strength`: 0..1 brightness multiplier
+// `yOffset`: vertical offset for parallel arcs (kept for compatibility)
+// `curvature`: scalar applied to arc height (default 0.28)
+function drawDashedQuadArc(x1, x2, side, strength, yOffset, curvature) {
+  if (strength < 0.01) return;
+  const c = curvature !== undefined ? curvature : 0.28;
+  const midX = (x1 + x2) / 2;
+  const dist = abs(x2 - x1);
+  const h = dist * c * side;
+  const steps = 64;
+  for (let i = 0; i < steps; i++) {
+    if (i % 2 === 0) continue;
+    const t1 = i / steps, t2 = (i + 1) / steps;
+    const p1 = quadPoint(x1, 0 + yOffset, midX, h * 2 + yOffset, x2, 0 + yOffset, t1);
+    const p2 = quadPoint(x1, 0 + yOffset, midX, h * 2 + yOffset, x2, 0 + yOffset, t2);
+    stroke(236, 235, 227, 100 * strength);
+    strokeWeight(0.7);
+    line(p1.x, p1.y, p2.x, p2.y);
+  }
+}
+
+function quadPoint(x1, y1, cx, cy, x2, y2, t) {
+  const x = (1 - t) ** 2 * x1 + 2 * (1 - t) * t * cx + t * t * x2;
+  const y = (1 - t) ** 2 * y1 + 2 * (1 - t) * t * cy + t * t * y2;
+  return { x, y };
+}
+
+// ============================================================
+// Atoms — spheres and bicones
+// ============================================================
+function drawAtom(a) {
+  const ghost = lerp(a.fromGhost, a.toGhost, a.blend);
+  push();
+  translate(width / 2 + a.x, height / 2);
+  if (a.kind === 'sphere') drawSphere(a, ghost);
+  else drawBicone(a, ghost);
+  pop();
+}
+
+// ----- SPHERE -----
+// Solid graphic body + optional case-tinted equator stripe (case marking).
+// Ghost spheres show dashed silhouette.
+function drawSphere(a, ghost) {
+  const R = 54;
+  const solid = 1 - ghost;
+
+  // Ghost / unrealised slot: dashed outline (not solid wireframe)
+  if (ghost > 0.5) {
+    noFill();
+    stroke(236, 235, 227, 180 * ghost);
+    strokeWeight(0.9);
+    const segs = 40;
+    for (let i = 0; i < segs; i++) {
+      if (i % 2 === 0) continue;
+      const a1 = (i / segs) * TWO_PI;
+      const a2 = ((i + 1) / segs) * TWO_PI;
+      line(R * cos(a1), R * sin(a1), R * cos(a2), R * sin(a2));
+    }
+    // tiny bracket marks suggest "empty argument slot"
+    stroke(236, 235, 227, 130 * ghost);
+    strokeWeight(0.7);
+    line(-6, 0, -10, 0);
+    line(6, 0, 10, 0);
+    return;
+  }
+
+  // Wireframe sphere: outer circle + latitude (ellipse) + meridian (line)
+  // + center anchor dot. Onishi-style: graphic, not rendered.
+  noFill();
+  stroke(255, 253, 246, 220 * solid);
+  strokeWeight(1.2);
+  circle(0, 0, R * 2);
+
+  stroke(255, 253, 246, 120 * solid);
+  strokeWeight(0.6);
+  ellipse(0, 0, R * 2, R * 0.9);    // latitude
+  line(0, -R, 0, R);                // meridian
+
+  noStroke();
+  fill(255, 253, 246, 200 * solid);
+  circle(0, 0, 2.5);                // center anchor
+
+  // Case marking — overlay on the wireframe.
+  //   Strong (|nounCase| ~ 1)  → German/Latin overt cases
+  //   Faint  (|nounCase| ~ 0.18) → English residual
+  //
+  // Visual: a brighter highlighted arc along the verb-side hemisphere
+  // of the equator, plus (for strong cases) a small directional notch
+  // mid-equator pointing toward the verb. This nests naturally onto
+  // the existing latitude ellipse rather than fighting it.
+  const nc = a.nounCase || 0;
+  const mag = Math.abs(nc);
+  if (mag > 0.05) {
+    const dir = nc > 0 ? 1 : -1;
+    const stripeAlpha = (mag >= 0.6 ? 220 : 90) * solid;
+    const sw = mag >= 0.6 ? 1.4 : 0.7;
+    noFill();
+    stroke(255, 253, 246, stripeAlpha);
+    strokeWeight(sw);
+    // brighter latitude arc, dir-side ~120° span
+    const a1 = dir > 0 ? PI - PI/3 : -PI/3;
+    const a2 = dir > 0 ? PI + PI/3 :  PI/3;
+    arc(0, 0, R * 2, R * 0.9, a1, a2);
+
+    // strong case: directional notch (small chevron) on verb-side equator
+    if (mag >= 0.6) {
+      stroke(255, 253, 246, stripeAlpha * 0.85);
+      strokeWeight(0.9);
+      const cx = (R - 14) * dir;
+      // chevron pointing inward (toward verb)
+      line(cx + 5 * dir, -4, cx, 0);
+      line(cx, 0, cx + 5 * dir, 4);
+    }
+  }
+}
+
+// ----- BICONE (verb stem) -----
+function drawBicone(a, ghost) {
+  const W = 60;
+  const H = 22;
+  const solid = 1 - ghost;
+
+  // ===== ghost（虚化形态）保持虚线逻辑 =====
+  if (ghost > 0.5) {
+    noFill();
+    stroke(236, 235, 227, 180 * ghost);
+    strokeWeight(0.9);
+    const pts = [[-W, 0], [0, -H], [W, 0], [0, H], [-W, 0]];
+    for (let i = 0; i < pts.length - 1; i++)
+      dashedLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 4, 3);
+    return;
+  }
+
+  // ===== 1. 核心径向渐变（模拟球形的立体感） =====
+  drawingContext.save();
+  // 设置光照焦点稍微偏向左上方
+  const g = drawingContext.createRadialGradient(
+    -W * 0.2, -H * 0.6, 5, 
+    0, 0, W * 1.2
+  );
+  g.addColorStop(0.0, `rgba(255,253,246,${0.9 * solid})`);
+  g.addColorStop(0.3, `rgba(200,195,185,${0.85 * solid})`);
+  g.addColorStop(0.7, `rgba(60,55,50,${0.9 * solid})`);
+  g.addColorStop(1.0, `rgba(14,12,10,${0.95 * solid})`);
+
+  drawingContext.fillStyle = g;
+  drawingContext.beginPath();
+  drawingContext.moveTo(-W, 0);
+  drawingContext.lineTo(0, -H);
+  drawingContext.lineTo(W, 0);
+  drawingContext.lineTo(0, H);
+  drawingContext.closePath();
+  drawingContext.fill();
+  drawingContext.restore();
+
+  // ===== 2. 边缘轮廓线 =====
+  noFill();
+  stroke(255, 253, 246, 80 * solid);
+  strokeWeight(0.7);
+  beginShape();
+  vertex(-W, 0); vertex(0, -H); vertex(W, 0); vertex(0, H);
+  endShape(CLOSE);
+
+  // ===== 3. 🌟 边缘粒子（与球形保持一致的动态感） =====
+  let edgeCount = (currentLang === 'zh' || currentLang === 'en') ? 30 : 
+                  (currentLang === 'ja' || currentLang === 'tr') ? 60 : 90;
+
+  for (let i = 0; i < edgeCount; i++) {
+    // 在四条边上随机取点
+    let side = floor(random(4));
+    let t = random(1);
+    let px, py;
+    if(side === 0) { px = lerp(-W, 0, t); py = lerp(0, -H, t); }      // 左上边
+    else if(side === 1) { px = lerp(0, W, t); py = lerp(-H, 0, t); } // 右上边
+    else if(side === 2) { px = lerp(W, 0, t); py = lerp(0, H, t); }  // 右下边
+    else { px = lerp(0, -W, t); py = lerp(H, 0, t); }                // 左下边
+
+    // 增加轻微的边缘抖动
+    px += random(-1.2, 1.2);
+    py += random(-1.2, 1.2);
+
+    const flicker = random(0.6, 1);
+    noStroke();
+    fill(255, 253, 246, 130 * flicker * solid);
+    circle(px, py, random(0.6, 1.8));
+  }
+}
+
+function stemDensityAlpha(label) {
+  if (label === 'bare')  return 0;
+  if (label === 'faint') return 60;
+  if (label === 'dense') return 150;
+  return 0;
+}
+
+function drawStemTexture(W, H, label, baseAlpha) {
+  if (baseAlpha < 0.5) return;
+  if (label === 'faint') {
+    // English: 2 extremely subtle longitudinal hairlines along equator
+    stroke(255, 253, 246, baseAlpha * 0.6);
+    strokeWeight(0.4);
+    for (let yk = 0; yk < 2; yk++) {
+      const y = (yk - 0.5) * H * 0.28;
+      // hairline narrows toward the tips
+      const segs = 16;
+      for (let i = 0; i < segs; i++) {
+        if (i % 3 === 0) continue;
+        const t1 = i / segs;
+        const t2 = (i + 1) / segs;
+        const w1 = lerp(W, 0, Math.abs(t1 - 0.5) * 2);
+        const w2 = lerp(W, 0, Math.abs(t2 - 0.5) * 2);
+        const x1 = lerp(-W, W, t1);
+        const x2 = lerp(-W, W, t2);
+        const yScale1 = w1 / W;
+        const yScale2 = w2 / W;
+        line(x1, y * yScale1, x2, y * yScale2);
+      }
+    }
+  } else if (label === 'dense') {
+    // German/Latin: dense longitudinal striations (compressed-information cue)
+    stroke(255, 253, 246, baseAlpha * 0.55);
+    strokeWeight(0.4);
+    const lines = 9;
+    for (let k = 0; k < lines; k++) {
+      const yk = (k - (lines - 1) / 2) / ((lines - 1) / 2); // -1..1
+      const y = yk * H * 0.85;
+      const segs = 24;
+      for (let i = 0; i < segs; i++) {
+        if (i % 2 === 0) continue;
+        const t1 = i / segs;
+        const t2 = (i + 1) / segs;
+        // narrowing toward tips
+        const taper1 = 1 - Math.abs(t1 - 0.5) * 2 * Math.abs(yk);
+        const taper2 = 1 - Math.abs(t2 - 0.5) * 2 * Math.abs(yk);
+        if (taper1 < 0 || taper2 < 0) continue;
+        const x1 = lerp(-W, W, t1);
+        const x2 = lerp(-W, W, t2);
+        const y1 = y * taper1;
+        const y2 = y * taper2;
+        line(x1, y1, x2, y2);
+      }
+    }
+  }
+}
+
+function dashedLine(x1, y1, x2, y2, dash, gap) {
+  const d = dist(x1, y1, x2, y2);
+  const steps = Math.floor(d / (dash + gap));
+  for (let i = 0; i < steps; i++) {
+    const t1 = (i * (dash + gap)) / d;
+    const t2 = (i * (dash + gap) + dash) / d;
+    line(lerp(x1, x2, t1), lerp(y1, y2, t1),
+         lerp(x1, x2, t2), lerp(y1, y2, t2));
+  }
+}
+
+// ============================================================
+// Inflection rings — orbital structure encoding fused grammar.
+//
+// Three regimes:
+//   1) inflRingCount=1, englishPartial=true  → English mode:
+//      a single LEAD POINT trails a ~180° arc behind it; the whole
+//      arc-comet rotates around the verb. (No static ring outline.)
+//   2) inflRingCount=1, englishPartial=false → German closed ring with
+//      inflTickCount ORBITING points (no static ticks).
+//   3) inflRingCount=2, englishPartial=false → Latin two closed rings,
+//      different yaw + tilt + speed; comets phased apart per ring.
+//
+// Each closed ring carries inflTickCount comets distributed evenly
+// in phase but not aligned across rings — encoded grammatical density
+// via the count of moving lights.
+//
+// Every ring has a `yaw` rotation applied so it never reads as a
+// flat horizontal ellipse — even a single ring is angled.
+//
+// Animation: rings fly in from baseRadius and collapse to targetRadius
+// during transition (`fusionActive` 0→1).
+// ============================================================
+function drawFusionRings(atomStates) {
+  const V = atomStates.find(a => a.id === 'V');
+  const ringCount = V.inflRingCount;
+  if (ringCount < 0.02) return;
+
+  push();
+  // For compound verbs (German Lv.3: habe...geliebt) the inflection
+  // rings should orbit around the PARTICIPLE (right side of the split),
+  // not the abstract verb-slot center. Shift x by +20 (the participle
+  // offset used in drawCompoundVerb) when compound is active.
+  const compoundPresence = lerp(V.compoundFrom ? 1 : 0, V.compoundTo ? 1 : 0, V.blend);
+  const xShift = 20 * compoundPresence;
+  translate(width / 2 + V.x + xShift, height / 2);
+
+  const isPartialFrom = V.englishPartialFrom ? 1 : 0;
+  const isPartialTo   = V.englishPartialTo   ? 1 : 0;
+  const partialBlend  = lerp(isPartialFrom, isPartialTo, V.blend);
+  const isPartial     = partialBlend > 0.5;
+
+  // Number of tick/orbit points — drives how many comets we emit per ring
+  const tickCount = Math.max(1, Math.round(V.inflTickCount));
+
+  for (let i = 0; i < fusionRings.length; i++) {
+    const ring = fusionRings[i];
+    const presence = constrain(ringCount - i, 0, 1);
+    if (presence < 0.02) continue;
+
+    // Collapse animation
+    const r = lerp(ring.baseRadius, ring.targetRadius, fusionActive);
+    ring.angle += ring.speed * (1 - fusionActive * 0.6);
+
+    const baseAlpha = (220 * fusionActive * 0.85 + 40) * presence;
+
+    push();
+    // Apply yaw rotation so the ring is angled (not horizontal)
+    rotate(ring.yaw);
+
+    if (isPartial) {
+      // ===== ENGLISH: lead point + trailing 180° arc, all rotating =====
+      // tickCount controls whether the lead point is visible:
+      //   Lv.1 love (tick=0): no lead, just a faint orbiting arc (residual)
+      //   Lv.2/3 loved (tick=1): bright lead with trailing arc
+      const showLead = V.inflTickCount > 0.5;
+      drawEnglishLeadArc(r, ring.tilt, ring.angle, fusionActive, presence, showLead);
+    } else {
+      // ===== GERMAN / LATIN: closed ring + N orbiting comets =====
+      // Static ring outline (very faint — gives a path)
+      noFill();
+      stroke(236, 235, 227, baseAlpha * 0.40);
+      strokeWeight(0.6);
+      ellipse(0, 0, r * 2, r * 2 * ring.tilt);
+
+      // Multiple comets at different phase offsets
+      // Pick ringSpeedScale per ring so the two Latin rings are
+      // visibly out of sync.
+      const speedScale = 1 + i * 0.35;
+      for (let k = 0; k < tickCount; k++) {
+        const phaseOffset = (k / tickCount) * TWO_PI;
+        const cometAngle = ring.angle * speedScale + phaseOffset + ring.phase * 0.7;
+        drawCometOnRing(r, ring.tilt, cometAngle, fusionActive, presence);
+      }
+    }
+    pop();
+  }
+  pop();
+}
+
+// Helper: draw a comet (bright head + 8-point fading trail) on a ring
+function drawCometOnRing(r, tilt, angle, fusionActive, presence) {
+  const x = cos(angle) * r;
+  const y = sin(angle) * r * tilt;
+  noStroke();
+  fill(255, 253, 246, 255 * fusionActive * presence);
+  circle(x, y, 3.4);
+  for (let j = 1; j <= 10; j++) {
+    const a2 = angle - j * 0.07;
+    const tx = cos(a2) * r;
+    const ty = sin(a2) * r * tilt;
+    fill(255, 253, 246, (230 - j * 22) * fusionActive * presence);
+    circle(tx, ty, 3.4 * (1 - j / 12));
+  }
+}
+
+// Helper: English mode — a lead point trails a long 180° arc.
+function drawEnglishLeadArc(r, tilt, leadAngle, fusionActive, presence, showLead) {
+  const arcSpan = PI * 1.0;
+  const segs = 36;
+  // overall dimming when no lead (Lv.1 — residual only)
+  const arcAlphaMul = showLead ? 1.0 : 0.55;
+  for (let s = 0; s < segs; s++) {
+    if (s % 2 === 0) continue;
+    const ts = s / segs;
+    const ang = leadAngle - ts * arcSpan;
+    const ang2 = leadAngle - ((s + 1) / segs) * arcSpan;
+    const x1 = cos(ang) * r;
+    const y1 = sin(ang) * r * tilt;
+    const x2 = cos(ang2) * r;
+    const y2 = sin(ang2) * r * tilt;
+    const a = (1 - ts) * 200 * fusionActive * presence * arcAlphaMul;
+    stroke(255, 253, 246, a);
+    strokeWeight((1.0 - ts * 0.6) * (showLead ? 1 : 0.7));
+    line(x1, y1, x2, y2);
+  }
+  if (showLead) {
+    const lx = cos(leadAngle) * r;
+    const ly = sin(leadAngle) * r * tilt;
+    noStroke();
+    fill(255, 253, 246, 255 * fusionActive * presence);
+    circle(lx, ly, 4.0);
+    fill(255, 253, 246, 90 * fusionActive * presence);
+    circle(lx, ly, 7.0);
+  }
+}
+
+// Locked-in halo (no-op now — kept for backward compatibility)
+function drawCollapsedFusionRings(atomStates) {
+  return;
+}
+
+// ============================================================
+// Aspect crescent (upper layer)
+//   Japanese 'aspectDots' = 3, Turkish = 3
+//   Animation: grows from a single point at verb-top, splits into N dots
+//              along a deep arc above the bicone.
+// ============================================================
+// ============================================================
+// Aspect crescent (lower layer, between verb and downward arg arcs)
+//
+// Now positioned BELOW the verb, opening upward — the crescent looks
+// like it's cradled by the argument arcs and supporting the verb.
+// Three morpheme dots sit on the crescent.
+//
+// Animation:
+//   Phase A : a single bright bead descends from verb-bottom
+//   Phase B : bead splits, crescent draws outward from center, dots appear
+//   Phase C : tether lines link outer dots back to bicone tips, gentle pulse
+// ============================================================
+// ============================================================
+// Aspect crescent (UPPER layer, above the verb)
+//
+// The crescent sits above the bicone, opening downward — visually
+// caps / cradles the verb from above. Three morpheme dots ride the
+// crescent line.
+//
+// Animation:
+//   Phase A : a single bright bead RISES from verb's top tip
+//   Phase B : bead splits, crescent draws outward from center, dots appear
+//   Phase C : tether lines link outer dots back to bicone tips, gentle pulse
+// ============================================================
+// ============================================================
+// Aspect crescent (UPPER layer, ⌒ shape, opening DOWNWARD,
+// caps the verb like a dome)
+//
+// Three phases:
+//   Phase A : a single bright bead RISES from verb's top tip
+//   Phase B : bead splits, crescent draws outward from center, dots appear
+//   Phase C : tether lines link outer dots back to bicone tips, gentle pulse
+//
+// Geometry:
+//   center (t=0)    → y = -(ARC_LIFT + ARC_DEPTH)  highest point of dome
+//   edges (t=±0.5)  → y = -ARC_LIFT                lowest points of dome edges
+//   The dome's edges sit just above the bicone tips; the dome arches up
+//   over them — opening (mouth) faces DOWNWARD.
+// ============================================================
+function drawAspectCrescent(atomStates) {
+  const V = atomStates.find(a => a.id === 'V');
+  const dots = V.aspectDots;
+  if (dots < 0.05) return;
+
+  const g = aspectGrowth;
+  if (g < 0.02) return;
+
+  push();
+  translate(width / 2 + V.x, height / 2);
+
+  const ARC_W    = 70;   // half-width of crescent
+  const ARC_LIFT = 50;   // edges sit at y = -50 (above bicone-top y=-22)
+  const ARC_DEPTH = 18;  // dome rises 18px higher in the center
+
+  const dotN = Math.round(dots);
+
+  const isFadingOut = aspectGrowthTarget === 0;
+  const fadeAlpha = isFadingOut ? g : 1;
+  const useFullCrescent = isFadingOut || g >= 0.4;
+
+  // Phase A — bead rises from verb's top tip up to dome apex
+  if (!useFullCrescent) {
+    const riseT = g / 0.4;
+    const apexY = -(ARC_LIFT + ARC_DEPTH);
+    const beadY = lerp(-22, apexY, easeOutCubic(riseT));
+    noStroke();
+    fill(255, 253, 246, 250);
+    circle(0, beadY, 3.2 + riseT * 0.6);
+    stroke(255, 253, 246, 100);
+    strokeWeight(0.6);
+    line(0, -22, 0, beadY + 3);
+  } else {
+    const crescentT = isFadingOut ? 1 : constrain((g - 0.35) / 0.5, 0, 1);
+    const eased = easeOutCubic(crescentT);
+
+    const pulse = (!isFadingOut && g > 0.85)
+      ? (1 + 0.04 * Math.sin(millis() * 0.003)) : 1;
+    const cw = ARC_W * pulse;
+    const cd = ARC_DEPTH * pulse;
+
+    // ⌒ dome: y = -ARC_LIFT - cd * (1 - 4*t^2)
+    //   t=0     → y = -(ARC_LIFT + cd)  (apex)
+    //   t=±0.5  → y = -ARC_LIFT         (edges)
+    const segs = 60;
+    const halfDrawn = eased;
+    noFill();
+    for (let i = 0; i < segs; i++) {
+      const t  = (i / segs) - 0.5;
+      const t2 = ((i + 1) / segs) - 0.5;
+      const dCenter = Math.abs(t);
+      if (dCenter > halfDrawn * 0.5) continue;
+      const x1 = t * cw * 2;
+      const x2 = t2 * cw * 2;
+      const y1 = -ARC_LIFT - cd * (1 - 4 * t * t);
+      const y2 = -ARC_LIFT - cd * (1 - 4 * t2 * t2);
+      stroke(255, 253, 246, 220 * fadeAlpha);
+      strokeWeight(1.0);
+      line(x1, y1, x2, y2);
+    }
+    // softer outer crescent — one notch HIGHER (above the inner dome)
+    for (let i = 0; i < segs; i++) {
+      const t  = (i / segs) - 0.5;
+      const t2 = ((i + 1) / segs) - 0.5;
+      const dCenter = Math.abs(t);
+      if (dCenter > halfDrawn * 0.5) continue;
+      const x1 = t * cw * 2;
+      const x2 = t2 * cw * 2;
+      const y1 = -ARC_LIFT - 5 - cd * (1 - 4 * t * t);
+      const y2 = -ARC_LIFT - 5 - cd * (1 - 4 * t2 * t2);
+      stroke(255, 253, 246, 110 * fadeAlpha);
+      strokeWeight(0.6);
+      line(x1, y1, x2, y2);
+    }
+
+    // Dots ride the inner dome
+    for (let i = 0; i < dotN; i++) {
+      const td = (dotN === 1) ? 0 : (i / (dotN - 1)) - 0.5;
+      const dCenter = Math.abs(td);
+      if (dCenter > halfDrawn * 0.5) continue;
+      const dotX = td * cw * 2;
+      const dotY = -ARC_LIFT - cd * (1 - 4 * td * td);
+      noStroke();
+      fill(255, 253, 246, 250 * fadeAlpha);
+      circle(dotX, dotY, 3);
+    }
+
+    // Tether lines: from outer-dot positions DOWN to the bicone's tips
+    // Bicone tips at (-60, 0) and (60, 0); top tip at (0, -22)
+    if (halfDrawn > 0.85 && dotN >= 2) {
+      stroke(255, 253, 246, 70 * fadeAlpha);
+      strokeWeight(0.5);
+      const tdL = -0.5;
+      const lX = tdL * cw * 2;
+      const lY = -ARC_LIFT - cd * (1 - 4 * tdL * tdL);
+      // tether down to bicone left tip (-60, 0)
+      line(lX, lY + 3, -56, -2);
+      const tdR = 0.5;
+      const rX = tdR * cw * 2;
+      const rY = -ARC_LIFT - cd * (1 - 4 * tdR * tdR);
+      line(rX, rY + 3, 56, -2);
+    }
+  }
+
+  pop();
+}
+
+// ============================================================
+// Accusative affix for Turkish 'seni' (-i agglutinated)
+// A small detached bead just past the object sphere
+// ============================================================
+function drawAccusativeAffix(atomStates) {
+  const O = atomStates.find(a => a.id === 'N_obj');
+  // crossfade between aggCaseFrom and aggCaseTo
+  const fromAcc = O.aggCaseFrom === 'acc' ? 1 : 0;
+  const toAcc   = O.aggCaseTo   === 'acc' ? 1 : 0;
+  const presence = lerp(fromAcc, toAcc, O.blend);
+  if (presence < 0.05) return;
+
+  push();
+  translate(width / 2 + O.x, height / 2);
+  // bead sits slightly to the right of the object sphere
+  noStroke();
+  fill(255, 253, 246, 220 * presence);
+  circle(72, 0, 4);
+  // tether line back to sphere
+  stroke(255, 253, 246, 130 * presence);
+  strokeWeight(0.6);
+  line(56, 0, 70, 0);
+  // tiny secondary bead
+  fill(255, 253, 246, 140 * presence);
+  circle(80, 0, 2);
+  pop();
+}
+
+// ============================================================
+// TIME AXIS (Lv.2+ tense indicator)
+//
+// A short horizontal segment below the argument arcs marking
+// past · present · future, with one bright indicator point at
+// the verb's tense. The connection BETWEEN the indicator and
+// the verb varies by tense-strategy:
+//
+//   particle  : floating glyph (e.g. 过 / 着) above the indicator,
+//               NO connection line — separate functional word.
+//   inflect   : a thin connecting hairline runs from the bicone's
+//               right tail down to the indicator — the suffix is
+//               glued to the verb.
+//   morpheme  : a brighter connection line — the morpheme is stacked.
+//   fused     : NO axis at all; a small glow drawn INSIDE the bicone
+//               at its center, indicating the tense info has melted in.
+// ============================================================
+function drawTimeAxis(atomStates) {
+  const V = atomStates.find(a => a.id === 'V');
+  const fromHas = !!V.tenseFrom;
+  const toHas   = !!V.tenseTo;
+  if (!fromHas && !toHas) return;
+
+  const presence = lerp(fromHas ? 1 : 0, toHas ? 1 : 0, V.blend);
+  if (presence < 0.02) return;
+
+  const stratFrom = V.tenseStratFrom;
+  const stratTo   = V.tenseStratTo;
+  const fromW = (1 - V.blend) * (fromHas ? 1 : 0);
+  const toW   = V.blend * (toHas ? 1 : 0);
+
+  const fusedFrom = stratFrom === 'fused' ? fromW : 0;
+  const fusedTo   = stratTo   === 'fused' ? toW   : 0;
+  const fusedPresence = fusedFrom + fusedTo;
+
+  // 'inflect' = English-style suffix (axis below verb, hairline)
+  // 'morpheme' = Japanese/Turkish (axis below verb, bright line)
+  // 'particle' = Mandarin (axis floats elsewhere, no line)
+  const inflectFrom = stratFrom === 'inflect'  ? fromW : 0;
+  const inflectTo   = stratTo   === 'inflect'  ? toW   : 0;
+  const morphFrom   = stratFrom === 'morpheme' ? fromW : 0;
+  const morphTo     = stratTo   === 'morpheme' ? toW   : 0;
+  const particleFrom = stratFrom === 'particle' ? fromW : 0;
+  const particleTo   = stratTo   === 'particle' ? toW   : 0;
+
+  // Axis types render at slightly different positions:
+  //   inflect/morpheme  → centered below verb, close to bicone (y ≈ 70)
+  //   particle (Chinese) → between verb and object, also y ≈ 70
+  // (Note: Mandarin's tense glyph "过" is now an INDEPENDENT particle drawn
+  //  by drawIndependentParticles. The time axis here only marks the abstract
+  //  past-present-future for non-fused languages. For Mandarin we still
+  //  show the axis itself, but anchored between V and O instead of below V.)
+
+  // ---- 1. Fused glow inside bicone (German/Latin) ----
+  if (fusedPresence > 0.02) {
+    push();
+    translate(width / 2 + V.x, height / 2);
+    const pulse = 0.85 + 0.15 * Math.sin(millis() * 0.004);
+    drawingContext.save();
+    const grad = drawingContext.createRadialGradient(0, 0, 0, 0, 0, 24);
+    grad.addColorStop(0, `rgba(255,253,246,${0.6 * fusedPresence * pulse})`);
+    grad.addColorStop(1, 'rgba(255,253,246,0)');
+    drawingContext.fillStyle = grad;
+    drawingContext.beginPath();
+    drawingContext.arc(0, 0, 24, 0, Math.PI * 2);
+    drawingContext.fill();
+    drawingContext.restore();
+    pop();
+  }
+
+  const externalPresence = inflectFrom + inflectTo + morphFrom + morphTo +
+                           particleFrom + particleTo;
+  if (externalPresence < 0.02) return;
+
+  push();
+  translate(width / 2, height / 2);
+
+  // Axis is closer to the verb now (y=70 instead of 130) and brighter.
+  const axisY = 70;
+  const axisHalfW = 70;  // narrower
+
+  // For 'particle' strategy (Mandarin), anchor axis between V and O.
+  // For 'inflect'/'morpheme', anchor below V.
+  const O = atomStates.find(a => a.id === 'N_obj');
+  const particlePresence = particleFrom + particleTo;
+  const verbAttachedPresence = inflectFrom + inflectTo + morphFrom + morphTo;
+  const usingParticleAnchor =
+    particlePresence > verbAttachedPresence;
+
+  let cx;
+  if (usingParticleAnchor) {
+    // midpoint between verb and object
+    cx = (V.x + O.x) / 2;
+  } else {
+    cx = V.x;
+  }
+  const xL = cx - axisHalfW;
+  const xR = cx + axisHalfW;
+
+  // Brighter dotted axis line
+  stroke(236, 235, 227, 130 * externalPresence);
+  strokeWeight(0.6);
+  for (let x = xL; x <= xR; x += 5) {
+    point(x, axisY);
+  }
+
+  // Tick marks brighter
+  noFill();
+  stroke(236, 235, 227, 180 * externalPresence);
+  strokeWeight(0.7);
+  line(xL, axisY - 3, xL, axisY + 3);
+  line(cx, axisY - 4, cx, axisY + 4);
+  line(xR, axisY - 3, xR, axisY + 3);
+
+  // Indicator point at LEFT (past)
+  const indX = xL;
+  noStroke();
+  fill(255, 253, 246, 255 * externalPresence);
+  circle(indX, axisY, 4.5);
+
+  // Connection line: only inflect/morpheme strategies have a line up to verb
+  // (particle has none — independent)
+  const stratLineWeight = (s) => {
+    if (s === 'inflect')  return 0.5;
+    if (s === 'morpheme') return 1.0;
+    return 0;  // particle, fused, null
+  };
+  const wFrom = stratLineWeight(stratFrom);
+  const wTo   = stratLineWeight(stratTo);
+  const wEff = wFrom * (1 - V.blend) + wTo * V.blend;
+
+  if (wEff > 0.03) {
+    stroke(255, 253, 246, 200 * wEff);
+    strokeWeight(0.7);
+    // line from indicator up to verb's bottom tip (V.x, 22)
+    drawDashedLineLocal(indX, axisY - 5, V.x, 24, 4, 3);
+  }
+
+  pop();
+}
+
+function drawDashedLineLocal(x1, y1, x2, y2, dash, gap) {
+  const d = dist(x1, y1, x2, y2);
+  if (d < 1) return;
+  const steps = Math.floor(d / (dash + gap));
+  for (let i = 0; i < steps; i++) {
+    const t1 = (i * (dash + gap)) / d;
+    const t2 = (i * (dash + gap) + dash) / d;
+    line(lerp(x1, x2, t1), lerp(y1, y2, t1),
+         lerp(x1, x2, t2), lerp(y1, y2, t2));
+  }
+}
+
+// ============================================================
+// NEGATION ARC (Japanese Lv.3 nominalization only)
+//
+// The Japanese 愛したことはない construction is unique: the verb is
+// nominalized by こと, then ない negates the resulting noun phrase.
+// We draw a short arc over the verb (which is already wrapped by the
+// nominalization capsule), with the ない glyph at the apex pointing
+// at the capsule.
+//
+// All other languages' negation (中文 没有, English never, Turkish hiç,
+// German nie, Latin numquam) are handled as independent function-word
+// particles by drawIndependentParticles.
+// ============================================================
+function drawNominalizationNegArc(atomStates) {
+  const V = atomStates.find(a => a.id === 'V');
+  const fromNeg = V.negationFrom;
+  const toNeg   = V.negationTo;
+
+  const fromIsNom = fromNeg && fromNeg.strategy === 'nominalize' ? 1 : 0;
+  const toIsNom   = toNeg   && toNeg.strategy   === 'nominalize' ? 1 : 0;
+  const nomPresence = lerp(fromIsNom, toIsNom, V.blend);
+
+  if (nomPresence < 0.02) return;
+
+  push();
+  translate(width / 2, height / 2);
+
+  const xL = V.x - 110;
+  const xR = V.x + 110;
+  const midX = V.x;
+  const archHeight = -130;
+
+  const segs = 60;
+  stroke(255, 253, 246, 180 * nomPresence);
+  strokeWeight(0.7);
+  for (let i = 0; i < segs; i++) {
+    if (i % 2 === 0) continue;
+    const t1 = i / segs, t2 = (i + 1) / segs;
+    const p1 = quadPoint(xL, 0, midX, archHeight * 2, xR, 0, t1);
+    const p2 = quadPoint(xL, 0, midX, archHeight * 2, xR, 0, t2);
+    line(p1.x, p1.y, p2.x, p2.y);
+  }
+  const apex = quadPoint(xL, 0, midX, archHeight * 2, xR, 0, 0.5);
+  stroke(255, 253, 246, 240 * nomPresence);
+  strokeWeight(1.0);
+  line(apex.x - 6, apex.y - 6, apex.x + 6, apex.y + 6);
+  line(apex.x - 6, apex.y + 6, apex.x + 6, apex.y - 6);
+  // (no glyph label — pure geometry)
+
+  pop();
+}
+
+// ============================================================
+// INDEPENDENT FUNCTION-WORD PARTICLES
+//
+// Three geometric forms, each rendered for its corresponding kind:
+//   kind='aspect'    → "small twin arcs" (◠◡)  — Mandarin 过
+//   kind='negation'  → "circle with slash" (⊘) — Mandarin 没有, English
+//                                                 never, German nie,
+//                                                 Latin numquam, Turkish hiç
+//   kind='aux'       → "small half-ring"        — German habe (currently
+//                                                  drawn as part of compound
+//                                                  verb, not here)
+//
+// Each particle:
+//   - sits at its language-specific x position
+//   - is ~40-50% of the main bicone size
+//   - has a glyph label below it (the actual function word like 过 / never)
+//   - has NO connection line to the verb (deliberately independent)
+//   - fades in/out across level transitions (computed below)
+// ============================================================
+function drawIndependentParticles() {
+  // Determine the from/to particle lists for current/target lang/level
+  const fromParts = (LANGS[currentLang]?.particlesByLevel?.[currentLevel]) || [];
+  const toParts   = (LANGS[targetLang ]?.particlesByLevel?.[targetLevel ]) || [];
+  // We render the union: each unique particle (matched by glyph+kind)
+  // has a presence that crossfades from old to new.
+  const t = easeInOutCubic(transitionProgress);
+
+  // Build a dict keyed by `${kind}|${glyph}` — but use position from each
+  // present side so particles can move smoothly between languages too.
+  const allKeys = new Set();
+  for (const p of fromParts) allKeys.add(p.kind + '|' + p.glyph);
+  for (const p of toParts)   allKeys.add(p.kind + '|' + p.glyph);
+
+  push();
+  translate(width / 2, height / 2);
+  for (const key of allKeys) {
+    const [kind, glyph] = key.split('|');
+    const fromP = fromParts.find(p => p.kind === kind && p.glyph === glyph);
+    const toP   = toParts  .find(p => p.kind === kind && p.glyph === glyph);
+    const fromAlpha = fromP ? 1 : 0;
+    const toAlpha   = toP   ? 1 : 0;
+    const presence = lerp(fromAlpha, toAlpha, t);
+    if (presence < 0.02) continue;
+
+    // Position interpolation
+    const fromX = fromP ? fromP.x : (toP ? toP.x : 0);
+    const toX   = toP   ? toP.x   : (fromP ? fromP.x : 0);
+    const x = lerp(fromX, toX, t);
+
+    push();
+    translate(x, 0);
+    drawFunctionParticle(kind, glyph, presence);
+    pop();
+  }
+  pop();
+}
+
+function drawFunctionParticle(kind, glyph, alpha) {
+  // small lift to disambiguate from baseline
+  const baseY = 0;
+  if (kind === 'aspect') {
+    // small twin arcs — like ⌒ ⌣ stacked vertically, very small
+    const sz = 14;
+    noFill();
+    stroke(255, 253, 246, 230 * alpha);
+    strokeWeight(1.0);
+    // upper arc (frown)
+    arc(0, baseY - 4, sz, sz * 0.7, PI, TWO_PI);
+    // lower arc (smile)
+    arc(0, baseY + 4, sz, sz * 0.7, 0, PI);
+  } else if (kind === 'negation') {
+    // circle with slash ⊘
+    const r = 11;
+    noFill();
+    stroke(255, 253, 246, 230 * alpha);
+    strokeWeight(1.0);
+    circle(0, baseY, r * 2);
+    // slash (top-left to bottom-right)
+    const off = r * 0.78;
+    line(-off, -off, off, off);
+  } else if (kind === 'aux') {
+    // half ring (small)
+    const r = 14;
+    noFill();
+    stroke(255, 253, 246, 230 * alpha);
+    strokeWeight(1.2);
+    arc(0, baseY, r * 2, r * 2, PI, TWO_PI);
+    // small flat line below to suggest "rest position"
+    stroke(255, 253, 246, 140 * alpha);
+    strokeWeight(0.7);
+    line(-r, baseY, r, baseY);
+  }
+  // (no glyph label — visualisation is purely geometric)
+}
+
+// ============================================================
+// ============================================================
+// INTERNAL NEGATION (Turkish Lv.3: -me- inside the verb)
+//
+// The Turkish negation morpheme -me- sits BETWEEN the root and the
+// tense/person suffixes. Visually we represent it as a small
+// "polarity scar" right at the bicone's mid-equator, slightly LEFT
+// of center (where the morpheme would sit linearly: sev-ME-di-m).
+// Two small ticks flank it; a thin reverse-arc above-and-below the
+// equator suggests the polarity inversion happening INSIDE the word.
+// ============================================================
+function drawInternalNegation(atomStates) {
+  const V = atomStates.find(a => a.id === 'V');
+  const fromNeg = V.stemPolarityFrom === 'neg' ? 1 : 0;
+  const toNeg   = V.stemPolarityTo   === 'neg' ? 1 : 0;
+  const presence = lerp(fromNeg, toNeg, V.blend);
+  if (presence < 0.02) return;
+
+  push();
+  translate(width / 2 + V.x, height / 2);
+
+  // Center the scar slightly left of bicone middle (morpheme position)
+  const cx = -10;
+
+  // Two reverse arcs forming a sideways lens shape — high contrast
+  noFill();
+  stroke(255, 253, 246, 250 * presence);
+  strokeWeight(1.6);
+  // upper arc (frown — opens down)
+  arc(cx, -3, 18, 10, PI, TWO_PI);
+  // lower arc (smile — opens up)
+  arc(cx,  3, 18, 10, 0, PI);
+
+  // Flanking ticks — separators showing morpheme boundaries
+  // (sev | ME | di | m)
+  stroke(255, 253, 246, 200 * presence);
+  strokeWeight(0.9);
+  line(cx - 14, -5, cx - 14, 5);
+  line(cx + 14, -5, cx + 14, 5);
+
+  // Center pinpoint — emphasises the morpheme presence
+  noStroke();
+  fill(255, 253, 246, 240 * presence);
+  circle(cx, 0, 2.4);
+
+  pop();
+}
+
+// ============================================================
+// COMPOUND VERB (German Lv.3: habe ... geliebt)
+// Replaces the single bicone with auxiliary + participle pair.
+//   aux 'habe'      : a small HALF-RING (function-word geometry)
+//   participle 'geliebt' : a regular bicone with all stem texture +
+//                          inflection rings (carries lexical content)
+// The aux sits to the left, slightly closer to the subject;
+// the participle is to the right, near the object — German Satzklammer
+// (sentence brackets) is implicitly there.
+// ============================================================
+function drawCompoundVerb(a) {
+  const ghost = lerp(a.fromGhost, a.toGhost, a.blend);
+  const compoundPresence = lerp(a.compoundFrom ? 1 : 0, a.compoundTo ? 1 : 0, a.blend);
+
+  push();
+  translate(width / 2 + a.x, height / 2);
+
+  // Crossfade: single bicone fades out, compound pair fades in
+  const singleAlpha = 1 - compoundPresence;
+  if (singleAlpha > 0.02) {
+    push();
+    drawBiconeWithAlpha(a, ghost, singleAlpha);
+    pop();
+  }
+
+  if (compoundPresence > 0.02) {
+    // ---- AUX as small half-ring (function-word visual) ----
+    push();
+    translate(-44, 0);
+    drawAuxHalfRing(compoundPresence);
+    pop();
+
+    // ---- PARTICIPLE as a real bicone (lexical) ----
+    // Slightly smaller than usual so it doesn't dominate, since it shares
+    // the verb slot with the aux.
+    push();
+    translate(20, 0);
+    drawParticipleBicone(a, ghost, compoundPresence);
+    pop();
+
+    // Subtle connector between aux and participle (Satzklammer hint)
+    stroke(255, 253, 246, 100 * compoundPresence);
+    strokeWeight(0.5);
+    drawDashedLineLocal(-30, 0, 4, 0, 3, 3);
+  }
+  pop();
+}
+
+// Aux as small half-ring + base line (function-word geometry from
+// drawFunctionParticle). Slightly larger to anchor the verb position.
+function drawAuxHalfRing(alpha) {
+  const r = 18;
+  noFill();
+  stroke(255, 253, 246, 230 * alpha);
+  strokeWeight(1.2);
+  arc(0, 0, r * 2, r * 2, PI, TWO_PI);
+  // base line
+  stroke(255, 253, 246, 150 * alpha);
+  strokeWeight(0.7);
+  line(-r, 0, r, 0);
+}
+
+// Participle bicone — like a normal verb bicone but rendered with
+// a global alpha multiplier for the compound crossfade. Inflection
+// rings (1 for German) sit around it.
+function drawParticipleBicone(a, ghost, alpha) {
+  drawingContext.save();
+  drawingContext.globalAlpha = alpha;
+  // Draw a slightly smaller bicone manually (we want full styling,
+  // but ~85% size so it shares the verb slot with the aux).
+  const W = 50, H = 18;
+  const solid = 1 - ghost;
+
+  // body fill (matching drawBicone style)
+  drawingContext.save();
+  const grad = drawingContext.createLinearGradient(-W, 0, W, 0);
+  grad.addColorStop(0.00, `rgba(24,22,20,${0.92 * solid})`);
+  grad.addColorStop(0.22, `rgba(70,66,60,${0.92 * solid})`);
+  grad.addColorStop(0.50, `rgba(246,242,230,${0.9 * solid})`);
+  grad.addColorStop(0.78, `rgba(70,66,60,${0.92 * solid})`);
+  grad.addColorStop(1.00, `rgba(24,22,20,${0.92 * solid})`);
+  drawingContext.fillStyle = grad;
+  drawingContext.beginPath();
+  drawingContext.moveTo(-W, 0);
+  drawingContext.lineTo(0, -H);
+  drawingContext.lineTo(W, 0);
+  drawingContext.lineTo(0, H);
+  drawingContext.closePath();
+  drawingContext.fill();
+  drawingContext.restore();
+
+  // outline
+  noFill();
+  stroke(255, 253, 246, 180 * solid);
+  strokeWeight(0.9);
+  beginShape();
+  vertex(-W, 0); vertex(0, -H); vertex(W, 0); vertex(0, H);
+  endShape(CLOSE);
+
+  // central ridge
+  stroke(255, 253, 246, 220 * solid);
+  strokeWeight(0.7);
+  line(-W, 0, W, 0);
+
+  // dense stem texture (German participle = dense)
+  drawStemTexture(W, H, 'dense', 100 * solid);
+
+  // edge particles (90 for fusional)
+  const count = 90;
+  for (let i = 0; i < count; i++) {
+    let side = floor(random(4));
+    let t = random(1);
+    let px, py;
+    if (side === 0) { px = lerp(-W, 0, t); py = lerp(0, -H, t); }
+    else if (side === 1) { px = lerp(0, W, t); py = lerp(-H, 0, t); }
+    else if (side === 2) { px = lerp(W, 0, t); py = lerp(0, H, t); }
+    else { px = lerp(0, -W, t); py = lerp(H, 0, t); }
+    px += random(-1.0, 1.0);
+    py += random(-1.0, 1.0);
+    const flicker = random(0.6, 1);
+    noStroke();
+    fill(255, 253, 246, 130 * flicker * solid);
+    circle(px, py, random(0.5, 1.5));
+  }
+
+  drawingContext.restore();
+}
+
+// Same as drawBicone but with explicit alpha multiplier
+function drawBiconeWithAlpha(a, ghost, alpha) {
+  drawingContext.save();
+  drawingContext.globalAlpha = alpha;
+  drawBicone(a, ghost);
+  drawingContext.restore();
+}
+
+// ============================================================
+// NOMINALIZATION CAPSULE (Japanese Lv.3 koto-construction)
+// A soft elliptical envelope wrapping around the verb, indicating
+// that the verb has been nominalized (turned into a noun phrase
+// for the negation construction "愛したことはない").
+// ============================================================
+function drawNominalizationCapsule(atomStates) {
+  const V = atomStates.find(a => a.id === 'V');
+  const fromNom = V.nominalizedFrom ? 1 : 0;
+  const toNom   = V.nominalizedTo   ? 1 : 0;
+  const presence = lerp(fromNom, toNom, V.blend);
+  if (presence < 0.02) return;
+
+  push();
+  translate(width / 2 + V.x, height / 2);
+
+  // Outer capsule — wraps verb area
+  noFill();
+  stroke(255, 253, 246, 100 * presence);
+  strokeWeight(0.6);
+  ellipse(0, 0, 200, 80);
+
+  // Inner softer ellipse
+  stroke(255, 253, 246, 60 * presence);
+  strokeWeight(0.5);
+  ellipse(0, 0, 180, 70);
+
+  // Small bracket geometry on the right side of the capsule —
+  // marks the topic-marker position without any glyph
+  const blend = V.blend;
+  const showWa = blend > 0.5 ? toNom : fromNom;
+  if (showWa > 0.5) {
+    stroke(255, 253, 246, 200 * presence);
+    strokeWeight(0.7);
+    // a small open-square bracket
+    line(94, -5, 100, -5);
+    line(100, -5, 100, 5);
+    line(100, 5, 94, 5);
+  }
+
+  pop();
+}
+
+// ============================================================
+// Role labels (subject / verb / object — always visible)
+// ============================================================
+function drawRoleLabel(a) {
+  push();
+  translate(width / 2 + a.x, height / 2);
+  noStroke();
+  fill(236, 235, 227, 175);
+  textFont('Cormorant Garamond, serif');
+  textStyle(ITALIC);
+  textSize(13);
+  textAlign(CENTER, BOTTOM);
+  const roleLabel = a.id === 'N_subj' ? 'subject' : a.id === 'V' ? 'verb' : 'object';
+  // For verbs with aspect crescent above, push the role label further up
+  // to avoid overlap. Let's keep -78 baseline for now since crescent is at -38.
+  text(roleLabel, 0, a.id === 'V' ? -82 : -78);
+  pop();
+}
+
+// ============================================================
+// Word reveal (on canvas click)
+// ============================================================
+function drawAtomWord(a) {
+  // Special case: compound verb (German Lv.3 habe...geliebt)
+  // We display only the participle here, at the participle position
+  // (V.x + 20). The auxiliary 'habe' is drawn separately by
+  // drawCompoundAuxWord at the half-ring position.
+  const compoundFrom = a.compoundFrom;
+  const compoundTo   = a.compoundTo;
+  let xOffset = 0;
+  let textFromOverride = null;
+  let textToOverride   = null;
+  if (compoundFrom && a.compoundPartsFrom) {
+    textFromOverride = a.compoundPartsFrom.participle;
+  }
+  if (compoundTo && a.compoundPartsTo) {
+    textToOverride = a.compoundPartsTo.participle;
+  }
+  if (compoundFrom || compoundTo) {
+    xOffset = 20;  // participle is at +20 from verb-slot center
+  }
+
+  push();
+  translate(width / 2 + a.x + xOffset, height / 2);
+  const reveal = wordsReveal;
+  const t = a.blend;
+
+  const displayFrom = textFromOverride !== null ? textFromOverride : a.fromText;
+  const displayTo   = textToOverride   !== null ? textToOverride   : a.toText;
+
+  const fromCJK = /[\u4e00-\u9fff\u3040-\u30ff]/.test(displayFrom);
+  const toCJK   = /[\u4e00-\u9fff\u3040-\u30ff]/.test(displayTo);
+  const fromGhost = a.fromGhost, toGhost = a.toGhost;
+
+  textAlign(CENTER, TOP);
+  const lift = (1 - reveal) * 10;
+
+  if ((1 - t) > 0.01) {
+    const dim = 1 - fromGhost * 0.45;
+    noStroke();
+    fill(246, 244, 235, 255 * (1 - t) * reveal * dim);
+    textFont(fromCJK ? 'Noto Serif SC, Noto Serif JP, serif' : 'Cormorant Garamond, serif');
+    textSize(fromCJK ? 18 : 16);
+    textStyle(fromCJK ? NORMAL : ITALIC);
+    text(displayFrom, 0, 88 + lift);
+  }
+  if (t > 0.01) {
+    const dim = 1 - toGhost * 0.45;
+    noStroke();
+    fill(246, 244, 235, 255 * t * reveal * dim);
+    textFont(toCJK ? 'Noto Serif SC, Noto Serif JP, serif' : 'Cormorant Garamond, serif');
+    textSize(toCJK ? 20 : 18);
+    textStyle(toCJK ? NORMAL : ITALIC);
+    text(displayTo, 0, 88 + lift);
+  }
+  pop();
+}
+
+// ============================================================
+// Independent function-word labels — drawn under each particle
+// when the canvas is clicked to reveal words.
+// ============================================================
+function drawIndependentParticleWords() {
+  const fromParts = (LANGS[currentLang]?.particlesByLevel?.[currentLevel]) || [];
+  const toParts   = (LANGS[targetLang ]?.particlesByLevel?.[targetLevel ]) || [];
+  const t = easeInOutCubic(transitionProgress);
+
+  const allKeys = new Set();
+  for (const p of fromParts) allKeys.add(p.kind + '|' + p.glyph);
+  for (const p of toParts)   allKeys.add(p.kind + '|' + p.glyph);
+
+  push();
+  translate(width / 2, height / 2);
+  textAlign(CENTER, TOP);
+  const lift = (1 - wordsReveal) * 10;
+  for (const key of allKeys) {
+    const [kind, glyph] = key.split('|');
+    const fromP = fromParts.find(p => p.kind === kind && p.glyph === glyph);
+    const toP   = toParts  .find(p => p.kind === kind && p.glyph === glyph);
+    const fromAlpha = fromP ? 1 : 0;
+    const toAlpha   = toP   ? 1 : 0;
+    const presence = lerp(fromAlpha, toAlpha, t);
+    if (presence < 0.02) continue;
+
+    const fromX = fromP ? fromP.x : (toP ? toP.x : 0);
+    const toX   = toP   ? toP.x   : (fromP ? fromP.x : 0);
+    const x = lerp(fromX, toX, t);
+
+    const isCJK = /[\u4e00-\u9fff\u3040-\u30ff]/.test(glyph);
+    noStroke();
+    fill(246, 244, 235, 255 * presence * wordsReveal);
+    textFont(isCJK ? 'Noto Serif SC, Noto Serif JP, serif'
+                   : 'Cormorant Garamond, serif');
+    textSize(isCJK ? 18 : 16);
+    textStyle(isCJK ? NORMAL : ITALIC);
+    text(glyph, x, 88 + lift);
+  }
+  pop();
+}
+
+// Compound-verb auxiliary label (German Lv.3: 'habe' under the half-ring)
+function drawCompoundAuxWord(atomStates) {
+  const V = atomStates.find(a => a.id === 'V');
+  const compoundFrom = V.compoundFrom;
+  const compoundTo   = V.compoundTo;
+  if (!compoundFrom && !compoundTo) return;
+
+  const t = V.blend;
+  const fromAlpha = compoundFrom ? 1 : 0;
+  const toAlpha   = compoundTo   ? 1 : 0;
+  const presence = lerp(fromAlpha, toAlpha, t);
+  if (presence < 0.02) return;
+
+  const auxFrom = V.compoundPartsFrom?.aux || '';
+  const auxTo   = V.compoundPartsTo?.aux   || '';
+  const aux = (t > 0.5) ? (auxTo || auxFrom) : (auxFrom || auxTo);
+  if (!aux) return;
+
+  push();
+  // Half-ring is at V.x + (-44)
+  translate(width / 2 + V.x - 44, height / 2);
+  noStroke();
+  const lift = (1 - wordsReveal) * 10;
+  fill(246, 244, 235, 255 * presence * wordsReveal);
+  textFont('Cormorant Garamond, serif');
+  textSize(16);
+  textStyle(ITALIC);
+  textAlign(CENTER, TOP);
+  text(aux, 0, 88 + lift);
+  pop();
+}
+
+// ============================================================
+// Interactions
+// ============================================================
+
+// Update language button labels to match the current level's sentence.
+function refreshButtonLabels() {
+  for (const lang of ['zh', 'en', 'ja', 'tr', 'de', 'la']) {
+    const el = document.getElementById('name-' + lang);
+    if (!el) continue;
+    const sentence = LANGS[lang].sentence[targetLevel];
+    // Italic for non-CJK languages
+    const isCJK = (lang === 'zh' || lang === 'ja');
+    el.innerHTML = isCJK ? sentence : `<em>${sentence}</em>`;
+  }
+}
+
+// Update top-right typology label to current language × level
+function refreshTypology() {
+  const lang = (targetLang === '__snap') ? currentLang : targetLang;
+  const level = targetLevel;
+  const t = LANGS[lang]?.typologyByLevel?.[level] || '';
+  document.getElementById('typology').textContent = t;
+}
+
+// Update header index ("NO. 001 — I LOVE YOU" etc.)
+function refreshIndex() {
+  const titles = {
+    1: 'NO. 001 — I LOVE YOU',
+    2: 'NO. 002 — I LOVED YOU',
+    3: 'NO. 003 — I NEVER LOVED YOU'
+  };
+  document.getElementById('index').textContent = titles[targetLevel];
+}
+
+// Snapshot current interpolated state into a temporary __snap entry
+// so a transition can resume mid-flight without jumping.
+function snapshotMidTransition() {
+  if (transitionProgress >= 1) return;
+  const t = easeInOutCubic(transitionProgress);
+  const snapItems = ['N_subj', 'V', 'N_obj'].map(id => {
+    const f  = itemsOf(currentLang, currentLevel).find(i => i.id === id);
+    const to = itemsOf(targetLang,  targetLevel ).find(i => i.id === id);
+    // For each field, blend numerics or pick discrete based on whether
+    // we've crossed the midpoint.
+    return {
+      id, kind: f.kind,
+      x: lerp(f.x, to.x, t),
+      text: t > 0.5 ? to.text : f.text,
+      ghost: lerp(f.ghost || 0, to.ghost || 0, t),
+      subjMode: t > 0.5 ? to.subjMode : f.subjMode,
+      returnK: lerp(f.returnK || 0, to.returnK || 0, t),
+      nounCase: lerp(f.nounCase || 0, to.nounCase || 0, t),
+      aspectDots: lerp(f.aspectDots || 0, to.aspectDots || 0, t),
+      inflRingCount: lerp(f.inflRingCount || 0, to.inflRingCount || 0, t),
+      inflTickCount: lerp(f.inflTickCount || 0, to.inflTickCount || 0, t),
+      englishPartial: t > 0.5 ? to.englishPartial : f.englishPartial,
+      subjArcs: lerp(f.subjArcs || 1, to.subjArcs || 1, t),
+      stem: t > 0.5 ? to.stem : f.stem,
+      tail: lerp(f.tail || 0, to.tail || 0, t),
+      aggCase: t > 0.5 ? to.aggCase : f.aggCase,
+      tenseMark: t > 0.5 ? to.tenseMark : f.tenseMark,
+      tenseStrategy: t > 0.5 ? to.tenseStrategy : f.tenseStrategy,
+      tenseGlyph: t > 0.5 ? to.tenseGlyph : f.tenseGlyph,
+      negation: t > 0.5 ? to.negation : f.negation,
+      compound: t > 0.5 ? to.compound : f.compound,
+      compoundParts: t > 0.5 ? to.compoundParts : f.compoundParts,
+      stemPolarity: t > 0.5 ? to.stemPolarity : f.stemPolarity,
+      nominalized: t > 0.5 ? to.nominalized : f.nominalized
+    };
+  });
+  // Stash snapshot under __snap as a synthetic level
+  LANGS.__snap = LANGS.__snap || { typologyByLevel: {1:''}, sentence: {1:''}, particlesByLevel: {1:[]} };
+  LANGS.__snap.levels = LANGS.__snap.levels || {};
+  LANGS.__snap.particlesByLevel = LANGS.__snap.particlesByLevel || { 1: [] };
+  LANGS.__snap.levels[1] = snapItems;
+  LANGS.__snap.particlesByLevel[1] = [];
+  currentLang = '__snap';
+  currentLevel = 1;
+}
+
+// Core transition function — used by both language and level changes.
+function commitTransition(newLang, newLevel) {
+  if (newLang === targetLang && newLevel === targetLevel && transitionProgress >= 1) return;
+
+  if (transitionProgress < 1) snapshotMidTransition();
+
+  targetLang = newLang;
+  targetLevel = newLevel;
+  transitionProgress = 0;
+  transitionStart = millis();
+
+  // Aspect crescent: if target has aspect, replay grow-in animation;
+  // else smoothly fade out from current.
+  const targetHasAspect = itemsOf(newLang, newLevel).some(i => (i.aspectDots || 0) > 0);
+  if (targetHasAspect) {
+    aspectGrowth = 0;
+    aspectGrowthTarget = 0;
+    setTimeout(() => { aspectGrowthTarget = 1; aspectGrowthStart = millis(); }, 500);
+  } else {
+    aspectGrowthTarget = 0;
+    aspectGrowthStart = millis();
+  }
+
+  // Return flash for incorporated-subject languages.
+  returnFlash = 0;
+  const targetHasReturn = itemsOf(newLang, newLevel).some(i => (i.returnK || 0) > 0);
+  if (targetHasReturn) {
+    setTimeout(() => { returnFlash = 0.001; returnFlashStart = millis(); }, 700);
+  }
+
+  // Fusion rings re-init when entering fusional langs.
+  const targetIsFusional = itemsOf(newLang, newLevel).some(i => (i.inflRingCount || 0) > 0);
+  if (targetIsFusional) initFusionRings();
+
+  // Hide words for next reveal click
+  wordsRevealTarget = 0;
+  wordsRevealStart = millis();
+
+  // Update UI bindings
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    if (b.dataset.lang === newLang) b.classList.add('active');
+  });
+  document.querySelectorAll('.level-dot').forEach(d => d.classList.remove('active'));
+  document.querySelector(`.level-dot[data-level="${newLevel}"]`).classList.add('active');
+
+  refreshButtonLabels();
+  refreshTypology();
+  refreshIndex();
+  document.getElementById('hint').style.opacity = '1';
+}
+
+// Wire language buttons
+document.querySelectorAll('.lang-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    commitTransition(btn.dataset.lang, targetLevel);
+  });
+});
+
+// Wire level indicator
+document.querySelectorAll('.level-dot').forEach(dot => {
+  dot.addEventListener('click', () => {
+    const newLevel = parseInt(dot.dataset.level, 10);
+    commitTransition(targetLang, newLevel);
+  });
+});
+
+function mousePressed() {
+  if (mouseX < 0 || mouseX > width || mouseY < 0 || mouseY > height) return;
+  wordsRevealTarget = wordsRevealTarget === 1 ? 0 : 1;
+  wordsRevealStart = millis();
+  document.getElementById('hint').style.opacity = wordsRevealTarget === 1 ? '0' : '1';
+}
+</script>
+</body>
+</html>
